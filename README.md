@@ -33,7 +33,10 @@ The move to the Xiao nRF52840 and Wio-SX1262 is aimed at a smaller footprint and
 
 Software / Firmware
 
-ROAM runs stock Meshtastic firmware and the standard Meshtastic app, no custom firmware or forks.
+ROAM runs stock Meshtastic firmware and the custom app, no custom firmware or forks yet.
+<img width="420" height="911" alt="image" src="https://github.com/user-attachments/assets/07b419c7-1732-4d37-94ed-be3e4d502a8a" />
+<img width="420" height="911" alt="image" src="https://github.com/user-attachments/assets/08d47409-cb5d-46a5-b09f-f4df79aa9b6a" />
+
 
 Key Features
 Low cost: built on affordable, off-the-shelf LoRa hardware, no proprietary radios or subscription fees
