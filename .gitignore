@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+android/build/
+android/app/build/
+android/.gradle/
+android/app/.cxx/
+ios/build/
+ios/Pods/
+
+# Pre-git source backup, superseded by this repo's history
+src/src.zip
+
+# Signing — never commit these
+android/keystore.properties
+android/app/*.jks
+android/app/*.keystore
+
+# Metro cache
+.metro-health-check*
+
+# React Native
+*.orig.*
+web-build/
+
+# Env / local overrides
+.env
+.env.local
+android/local.properties
+
+# OS
+.DS_Store
+Thumbs.db
