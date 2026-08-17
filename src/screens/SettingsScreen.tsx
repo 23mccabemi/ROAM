@@ -154,12 +154,12 @@ export default function SettingsScreen() {
 
   const toggleScreen = useCallback(async (value: boolean) => {
     setScreenOn(value);
-    console.log('[RaveNet:toggleScreen] toggling OLED', { value, myNodeNum });
+    console.log('[ROAM:toggleScreen] toggling OLED', { value, myNodeNum });
     try {
       await meshtasticService.setScreenEnabled(value, myNodeNum);
-      console.log('[RaveNet:toggleScreen] setScreenEnabled resolved OK');
+      console.log('[ROAM:toggleScreen] setScreenEnabled resolved OK');
     } catch (err) {
-      console.error('[RaveNet:toggleScreen] setScreenEnabled threw:', err);
+      console.error('[ROAM:toggleScreen] setScreenEnabled threw:', err);
       setScreenOn(!value);
       Alert.alert('Failed', `Could not update screen setting.\n\nError: ${String(err)}`);
     }
@@ -175,18 +175,18 @@ export default function SettingsScreen() {
   const saveNodeName = useCallback(async () => {
     const trimmed = nodeNameDraft.trim().slice(0, 32);
     const short   = trimmed.slice(0, 4).toUpperCase();
-    console.log('[RaveNet:saveNodeName] UI save triggered', { trimmed, short, nodeNameDraft });
+    console.log('[ROAM:saveNodeName] UI save triggered', { trimmed, short, nodeNameDraft });
     setNodeNameEditing(false);
     if (!trimmed) {
-      console.warn('[RaveNet:saveNodeName] SKIP — trimmed name is empty');
+      console.warn('[ROAM:saveNodeName] SKIP — trimmed name is empty');
       return;
     }
     try {
       await meshtasticService.setNodeName(trimmed, short, myNodeNum);
-      console.log('[RaveNet:saveNodeName] setNodeName resolved without error');
+      console.log('[ROAM:saveNodeName] setNodeName resolved without error');
       Alert.alert('Sent', `Name "${trimmed}" sent to node. Check the Meshtastic OLED or reconnect to verify.`);
     } catch (err) {
-      console.error('[RaveNet:saveNodeName] setNodeName threw:', err);
+      console.error('[ROAM:saveNodeName] setNodeName threw:', err);
       Alert.alert('Failed', `Could not update node name.\n\nError: ${String(err)}`);
     }
   }, [nodeNameDraft, myNodeNum]);
@@ -478,7 +478,7 @@ export default function SettingsScreen() {
             )}
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>RaveNet — offline group communication</Text>
+              <Text style={styles.footerText}>ROAM — offline group communication</Text>
             </View>
           </View>
       </KeyboardAwareScrollView>

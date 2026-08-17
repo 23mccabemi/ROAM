@@ -61,7 +61,7 @@ function downloadTile(z, x, y) {
     const file = fs.createWriteStream(dest);
     const get  = url.startsWith('https') ? https : http;
 
-    get.get(url, { headers: { 'User-Agent': 'RaveNet-TileDownloader/1.0 festival-offline-app' } }, res => {
+    get.get(url, { headers: { 'User-Agent': 'ROAM-TileDownloader/1.0 offline-mesh-app' } }, res => {
       if (res.statusCode !== 200) {
         file.close();
         return reject(new Error(`HTTP ${res.statusCode} for ${url}`));

@@ -271,7 +271,7 @@ function CreateStep({ onKeySet, onBack }: { onKeySet: () => void; onBack: () => 
     try {
       await Share.share({
         message:
-          `Join my RaveNet group!\n\n` +
+          `Join my ROAM group!\n\n` +
           `Group code: ${formatCode(code)}\n\n` +
           `Open ROAM → Enter Code → type ${formatCode(code)}`,
       });
@@ -376,7 +376,7 @@ function ScanTab({ onKeySet }: { onKeySet: () => void }) {
         )}
       </View>
 
-      <Text style={styles.hintSmall}>Only RaveNet QR codes are accepted.</Text>
+      <Text style={styles.hintSmall}>Only ROAM QR codes are accepted.</Text>
     </View>
   );
 }

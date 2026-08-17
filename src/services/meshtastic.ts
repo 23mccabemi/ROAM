@@ -1,5 +1,5 @@
 /**
- * Meshtastic BLE service for RaveNet.
+ * Meshtastic BLE service for ROAM.
  *
  * Implements the Meshtastic 2.x BLE protocol using react-native-ble-plx:
  *   - SERVICE_UUID  6ba1b218-15a8-461f-9fa8-5d77cd7b32a2
@@ -12,7 +12,7 @@
  *   Recv: FROMNUM notification → drain FROMRADIO reads → decode FromRadio protobuf
  *
  * Protobuf is handled by protobufjs using a minimal inline schema covering only
- * the packet types RaveNet sends/receives.
+ * the packet types ROAM sends/receives.
  */
 
 import { BleManager, Device, Characteristic, BleError, State } from 'react-native-ble-plx';
@@ -42,7 +42,7 @@ import {
 } from '../utils/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Meshtastic protobuf schema (minimal subset used by RaveNet)
+// Meshtastic protobuf schema (minimal subset used by ROAM)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MESH_PROTO_JSON = {
@@ -512,14 +512,14 @@ class MeshtasticService extends EventEmitter {
 
   /**
    * Send a position update as a TEXT_MESSAGE_APP control packet.
-   * Format: "\x00pos:lat,lon,alt" — received by RaveNet peers and parsed in
+   * Format: "\x00pos:lat,lon,alt" — received by ROAM peers and parsed in
    * App.tsx.  We deliberately avoid POSITION_APP here because the Heltec V3
    * firmware treats BLE-injected POSITION_APP packets as "set local position"
    * and does NOT re-broadcast them over LoRa.  TEXT_MESSAGE_APP is routed
    * through the mesh exactly like a chat message.
    */
   async sendPosition(lat: number, lon: number, altitude = 0): Promise<void> {
-    console.log(`[RaveNet] sendPosition (text) lat=${lat.toFixed(6)} lon=${lon.toFixed(6)}`);
+    console.log(`[ROAM] sendPosition (text) lat=${lat.toFixed(6)} lon=${lon.toFixed(6)}`);
     const text = `\x00pos:${lat.toFixed(6)},${lon.toFixed(6)},${Math.round(altitude)}`;
     await this.sendMessage(text, BROADCAST_ADDR, 0);
   }
@@ -611,7 +611,7 @@ class MeshtasticService extends EventEmitter {
     // this.myNodeNum can be 0 if a stale myInfo packet overwrote the real value
     // after connect. The caller can pass nodeStore.myNodeNum as a fallback.
     const to = this.myNodeNum || fallbackNodeNum || 0;
-    console.log('[RaveNet:setNodeName] called', {
+    console.log('[ROAM:setNodeName] called', {
       longName,
       shortName,
       serviceMyNodeNum: this.myNodeNum,
@@ -621,11 +621,11 @@ class MeshtasticService extends EventEmitter {
     });
 
     if (!to) {
-      console.error('[RaveNet:setNodeName] ABORT — myNodeNum is 0/null and no fallback');
+      console.error('[ROAM:setNodeName] ABORT — myNodeNum is 0/null and no fallback');
       throw new Error('Not connected: myNodeNum unknown');
     }
     if (!this.deviceId) {
-      console.error('[RaveNet:setNodeName] ABORT — no BLE device');
+      console.error('[ROAM:setNodeName] ABORT — no BLE device');
       throw new Error('Not connected: no BLE device');
     }
 
@@ -634,10 +634,10 @@ class MeshtasticService extends EventEmitter {
     const short  = shortName.slice(0, 4).toUpperCase();
 
     const msg = { setOwner: { id: nodeId, longName, shortName: short } };
-    console.log('[RaveNet:setNodeName] AdminMessage payload:', JSON.stringify(msg));
+    console.log('[ROAM:setNodeName] AdminMessage payload:', JSON.stringify(msg));
 
     const bytes = AdminMessage.encode(msg).finish();
-    console.log('[RaveNet:setNodeName] encoded bytes (hex):', Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(''));
+    console.log('[ROAM:setNodeName] encoded bytes (hex):', Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(''));
 
     await this._sendPacket({
       to,
@@ -646,7 +646,7 @@ class MeshtasticService extends EventEmitter {
       wantAck:  true,
       hopLimit: DEFAULT_HOP_LIMIT,
     });
-    console.log('[RaveNet:setNodeName] packet sent — watch for NODEINFO broadcast on node');
+    console.log('[ROAM:setNodeName] packet sent — watch for NODEINFO broadcast on node');
   }
 
   /**
@@ -655,7 +655,7 @@ class MeshtasticService extends EventEmitter {
    */
   async setScreenEnabled(on: boolean, fallbackNodeNum?: number | null): Promise<void> {
     const to = this.myNodeNum || fallbackNodeNum || 0;
-    console.log('[RaveNet:setScreenEnabled] called', {
+    console.log('[ROAM:setScreenEnabled] called', {
       on,
       serviceMyNodeNum: this.myNodeNum,
       fallbackNodeNum,
@@ -664,21 +664,21 @@ class MeshtasticService extends EventEmitter {
     });
 
     if (!to) {
-      console.error('[RaveNet:setScreenEnabled] ABORT — myNodeNum is 0/null and no fallback');
+      console.error('[ROAM:setScreenEnabled] ABORT — myNodeNum is 0/null and no fallback');
       throw new Error('Not connected: myNodeNum unknown');
     }
     if (!this.deviceId) {
-      console.error('[RaveNet:setScreenEnabled] ABORT — no BLE device');
+      console.error('[ROAM:setScreenEnabled] ABORT — no BLE device');
       throw new Error('Not connected: no BLE device');
     }
 
     const AdminMessage = this.root.lookupType('meshtastic.AdminMessage');
     const screenOnSecs = on ? 0 : 10;
-    console.log('[RaveNet:setScreenEnabled] sending display config', { screenOnSecs });
+    console.log('[ROAM:setScreenEnabled] sending display config', { screenOnSecs });
 
     const send = async (label: string, msg: Record<string, unknown>) => {
       const bytes = AdminMessage.encode(msg).finish();
-      console.log('[RaveNet:setScreenEnabled]', label, Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(''));
+      console.log('[ROAM:setScreenEnabled]', label, Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(''));
       await this._sendPacket({
         to, channel: 0,
         decoded:  { portnum: PortNum.ADMIN_APP, payload: bytes },
@@ -690,7 +690,7 @@ class MeshtasticService extends EventEmitter {
     await send('beginEditSettings', { beginEditSettings: true });
     await send('setConfig.display', { setConfig: { display: { screenOnSecs } } });
     await send('commitEditSettings', { commitEditSettings: true });
-    console.log('[RaveNet:setScreenEnabled] all 3 packets sent — node will reboot and reconnect');
+    console.log('[ROAM:setScreenEnabled] all 3 packets sent — node will reboot and reconnect');
   }
 
   /** Broadcast our display name to all crew so they see it instead of node ID. */
@@ -785,7 +785,7 @@ class MeshtasticService extends EventEmitter {
         );
       }
       this.meshSvc = meshService.uuid;
-      console.log('[RaveNet] connected to node, service:', this.meshSvc);
+      console.log('[ROAM] connected to node, service:', this.meshSvc);
 
       if (isStale()) {
         try { await this.device.cancelConnection(); } catch { /* ignore */ }
@@ -828,7 +828,7 @@ class MeshtasticService extends EventEmitter {
     } catch (err) {
       this._stopPollTimer();
       this.lastError = err instanceof Error ? err.message : String(err);
-      console.error('[RaveNet] connect failed:', this.lastError);
+      console.error('[ROAM] connect failed:', this.lastError);
       this._emitConnection('error');
       this._scheduleReconnect();
     } finally {
@@ -874,14 +874,14 @@ class MeshtasticService extends EventEmitter {
       (error, _char) => {
         if (error) {
           if (attempt < 2 && this.deviceId === cid) {
-            console.log(`[RaveNet] FROMNUM retry ${attempt + 1}:`, error.message);
+            console.log(`[ROAM] FROMNUM retry ${attempt + 1}:`, error.message);
             this._subscribeFromNum(cid, attempt + 1).catch(() => {});
           } else {
-            console.log('[RaveNet] FROMNUM unavailable — poll-only mode:', error.message);
+            console.log('[ROAM] FROMNUM unavailable — poll-only mode:', error.message);
           }
           return;
         }
-        this._drainFromRadio().catch(e => console.error('[RaveNet] drain error:', e));
+        this._drainFromRadio().catch(e => console.error('[ROAM] drain error:', e));
       },
     );
   }
@@ -970,7 +970,7 @@ class MeshtasticService extends EventEmitter {
 
   private async _writeToRadio(bytes: Uint8Array): Promise<void> {
     if (!this.deviceId || !this.device) throw new Error('Not connected');
-    console.log(`[RaveNet] → TORADIO ${bytes.length}B`);
+    console.log(`[ROAM] → TORADIO ${bytes.length}B`);
     const b64 = uint8ToBase64(bytes);
     const deviceId = this.deviceId;
     await this._enqueueGatt(() =>
@@ -1004,7 +1004,7 @@ class MeshtasticService extends EventEmitter {
         } catch (err) {
           const bleErr = err as BleError;
           if (bleErr?.errorCode === 205) break; // characteristic empty
-          console.warn('[RaveNet] FROMRADIO read error:', (err as Error)?.message);
+          console.warn('[ROAM] FROMRADIO read error:', (err as Error)?.message);
           break;
         }
 
@@ -1035,12 +1035,12 @@ class MeshtasticService extends EventEmitter {
         const msg = this.FromRadio.decode(slice) as protobuf.Message & Record<string, unknown>;
         const which = (msg as Record<string, unknown>).payloadVariant as string | undefined;
         if (which && KNOWN_VARIANTS.has(which)) {
-          if (offset > 0) console.log(`[RaveNet] FromRadio header detected — stripped ${offset}B prefix`);
+          if (offset > 0) console.log(`[ROAM] FromRadio header detected — stripped ${offset}B prefix`);
           return msg;
         }
         if (offset === 0 && zeroFallback === null) zeroFallback = msg;
       } catch (e) {
-        if (offset === 0) console.warn('[RaveNet] FromRadio protobuf decode threw:', (e as Error)?.message);
+        if (offset === 0) console.warn('[ROAM] FromRadio protobuf decode threw:', (e as Error)?.message);
       }
     }
     return zeroFallback;
@@ -1053,13 +1053,13 @@ class MeshtasticService extends EventEmitter {
       // extra PKI fields (publicKey, pkiEncrypted) which can confuse protobufjs.
       const packet = this._fallbackParseFRPacket(bytes);
       if (packet) {
-        console.log('[RaveNet] FromRadio fallback decode succeeded');
+        console.log('[ROAM] FromRadio fallback decode succeeded');
         this.emit('packet', packet);
-        try { this._routePacket(packet); } catch (e) { console.error('[RaveNet] _routePacket threw (fallback):', e); }
+        try { this._routePacket(packet); } catch (e) { console.error('[ROAM] _routePacket threw (fallback):', e); }
         return;
       }
       const hex = Array.from(bytes.slice(0, 20)).map(b => b.toString(16).padStart(2, '0')).join(' ');
-      console.log('[RaveNet] FromRadio decode skipped (unknown/PKI fields). First 20B:', hex);
+      console.log('[ROAM] FromRadio decode skipped (unknown/PKI fields). First 20B:', hex);
       return;
     }
 
@@ -1068,14 +1068,14 @@ class MeshtasticService extends EventEmitter {
     if (which === 'myInfo') {
       const info = msg.myInfo as Record<string, unknown>;
       const num  = (info?.myNodeNum as number) || 0;
-      console.log('[RaveNet] myInfo received', { num, prev: this.myNodeNum });
+      console.log('[ROAM] myInfo received', { num, prev: this.myNodeNum });
       if (num) {
         this.myNodeNum = num;
         this.emit('myInfo', num);
       } else {
         // Firmware sent myNodeNum=0 (unset uint32 default). Don't overwrite a
         // previously valid node num — this happens on reconnect config dumps.
-        console.warn('[RaveNet] myInfo: myNodeNum=0, ignoring (keeping prev=', this.myNodeNum, ')');
+        console.warn('[ROAM] myInfo: myNodeNum=0, ignoring (keeping prev=', this.myNodeNum, ')');
       }
       return;
     }
@@ -1106,7 +1106,7 @@ class MeshtasticService extends EventEmitter {
       try {
         this._routePacket(packet);
       } catch (e) {
-        console.error('[RaveNet] _routePacket threw:', e);
+        console.error('[ROAM] _routePacket threw:', e);
       }
       return;
     }
@@ -1122,7 +1122,7 @@ class MeshtasticService extends EventEmitter {
       // from=0 with no payload = empty node-database slot sent during config dump; skip silently.
       if (from === 0) return;
       // Non-zero from with no decoded = encrypted packet we can't read (channel key mismatch).
-      console.log(`[RaveNet] encrypted packet from=0x${from.toString(16).toUpperCase().padStart(8,'0')} — channel key mismatch?`);
+      console.log(`[ROAM] encrypted packet from=0x${from.toString(16).toUpperCase().padStart(8,'0')} — channel key mismatch?`);
       return;
     }
 
@@ -1134,7 +1134,7 @@ class MeshtasticService extends EventEmitter {
         if (!payload) break;
         // TextDecoder is absent on some Hermes builds — use a manual UTF-8 decoder.
         const text = decodeUtf8(payload as ArrayLike<number>);
-        console.log('[RaveNet] TEXT raw:', JSON.stringify(text), 'id=', packet.id, 'to=', packet.to);
+        console.log('[ROAM] TEXT raw:', JSON.stringify(text), 'id=', packet.id, 'to=', packet.to);
         const hopStart = (packet.hopStart as number) ?? 0;
         const hopLimit = (packet.hopLimit as number) ?? 0;
         const parsed: ParsedMessage = {
@@ -1157,7 +1157,7 @@ class MeshtasticService extends EventEmitter {
         try {
           pos = this.Position.decode(payload) as protobuf.Message & Record<string, unknown>;
         } catch (e) {
-          console.warn('[RaveNet] POSITION_APP decode failed:', (e as Error)?.message, 'payload len:', payload.length);
+          console.warn('[ROAM] POSITION_APP decode failed:', (e as Error)?.message, 'payload len:', payload.length);
           break;
         }
         const parsed: ParsedPosition = {
@@ -1167,8 +1167,8 @@ class MeshtasticService extends EventEmitter {
           altitude: (pos.altitude as number) ?? 0,
           time:     (pos.time as number) ?? 0,
         };
-        console.log('[RaveNet] POSITION_APP from', parsed.nodeNum.toString(16), 'lat', parsed.lat, 'lon', parsed.lon);
-        console.log('[RaveNet] POSITION_APP emitting to App.tsx');
+        console.log('[ROAM] POSITION_APP from', parsed.nodeNum.toString(16), 'lat', parsed.lat, 'lon', parsed.lon);
+        console.log('[ROAM] POSITION_APP emitting to App.tsx');
         this.emit('position', parsed);
         break;
       }

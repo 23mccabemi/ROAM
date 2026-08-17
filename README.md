@@ -236,3 +236,9 @@ Personal nodes stay tiny and only send/receive their own packets — no forwardi
 > *Jackson Gray has a message for you: "Hey, I am heading back to the base camp now." To view location and respond, download this app or click this link for a browser viewer.*
 
 Getting there needs the hardware settled first, then proper software and firmware infrastructure to tie the system together in a comprehensive, user-friendly way.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

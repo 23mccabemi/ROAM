@@ -1,7 +1,7 @@
-# RaveNet — Project Context for Claude Code
+# ROAM — Project Context for Claude Code
 
 ## What This Is
-RaveNet is a React Native mobile app (iOS + Android) built on top of the Meshtastic SDK.
+ROAM is a React Native mobile app (iOS + Android) built on top of the Meshtastic SDK.
 It is a purpose-built festival communication tool that strips Meshtastic down to only what
 matters at a rave: group chat, direct messages, and GPS tracking for your crew.
 Everything non-essential is disabled to maximize battery life on the Meshtastic node.
