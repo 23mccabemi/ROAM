@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.map.BubblesTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:08:04" hostname="runnervmee2he" time="0.094">
+  <properties/>
+  <testcase name="thirtyPeopleAtAFestival" classname="com.michael.roam.map.BubblesTest" time="0.021"/>
+  <testcase name="growsInOnce" classname="com.michael.roam.map.BubblesTest" time="0.003"/>
+  <testcase name="whatEachBubbleSays" classname="com.michael.roam.map.BubblesTest" time="0.001"/>
+  <testcase name="tailIsWeldedAndEven" classname="com.michael.roam.map.BubblesTest" time="0.001"/>
+  <testcase name="ringsAndFlights" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <testcase name="noOverlap" classname="com.michael.roam.map.BubblesTest" time="0.01"/>
+  <testcase name="springsSettleAndTheTipStays" classname="com.michael.roam.map.BubblesTest" time="0.001"/>
+  <testcase name="stillShowsTheEnd" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <testcase name="tailsKeepTheirLength" classname="com.michael.roam.map.BubblesTest" time="0.051"/>
+  <testcase name="aPlaceMovesMoreThanAPerson" classname="com.michael.roam.map.BubblesTest" time="0.001"/>
+  <testcase name="aloneStandsUpright" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <testcase name="beamTakesTheShortWay" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <testcase name="aCrowdBecomesOneBubble" classname="com.michael.roam.map.BubblesTest" time="0.002"/>
+  <testcase name="sameEveryTime" classname="com.michael.roam.map.BubblesTest" time="0.001"/>
+  <testcase name="tapsGoToWhereTheBubbleIs" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <testcase name="someoneWhoWasWalkingFadesSooner" classname="com.michael.roam.map.BubblesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

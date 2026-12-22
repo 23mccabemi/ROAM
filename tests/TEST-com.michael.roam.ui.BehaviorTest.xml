@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.ui.BehaviorTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:08:13" hostname="runnervmee2he" time="2.171">
+  <properties/>
+  <testcase name="oneTapAnswersACheckIn" classname="com.michael.roam.ui.BehaviorTest" time="0.455"/>
+  <testcase name="homeAloneReadsNothing" classname="com.michael.roam.ui.BehaviorTest" time="0.107"/>
+  <testcase name="fullHoldSendsSos" classname="com.michael.roam.ui.BehaviorTest" time="0.211"/>
+  <testcase name="findingStopsWithTheScreen" classname="com.michael.roam.ui.BehaviorTest" time="0.184"/>
+  <testcase name="messagesUnderAnSosAreNotRead" classname="com.michael.roam.ui.BehaviorTest" time="0.362"/>
+  <testcase name="practiceDraftsStayInPractice" classname="com.michael.roam.ui.BehaviorTest" time="0.072"/>
+  <testcase name="draftsOutliveTheScreen" classname="com.michael.roam.ui.BehaviorTest" time="0.249"/>
+  <testcase name="shortPressOnSosExplainsAndSendsNothing" classname="com.michael.roam.ui.BehaviorTest" time="0.161"/>
+  <testcase name="practiceNeverSendsAnSosAndSaysSo" classname="com.michael.roam.ui.BehaviorTest" time="0.135"/>
+  <testcase name="firstRunGoesNameGroupRadioMap" classname="com.michael.roam.ui.BehaviorTest" time="0.234"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

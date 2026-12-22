@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.ui.ScreensTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:08:15" hostname="runnervmee2he" time="19.75">
+  <properties/>
+  <testcase name="person" classname="com.michael.roam.ui.ScreensTest" time="1.355"/>
+  <testcase name="places" classname="com.michael.roam.ui.ScreensTest" time="0.758"/>
+  <testcase name="separationAndRange" classname="com.michael.roam.ui.ScreensTest" time="1.685"/>
+  <testcase name="thread" classname="com.michael.roam.ui.ScreensTest" time="1.59"/>
+  <testcase name="finding" classname="com.michael.roam.ui.ScreensTest" time="0.819"/>
+  <testcase name="homeWithoutLocationPermission" classname="com.michael.roam.ui.ScreensTest" time="0.204"/>
+  <testcase name="firstRun" classname="com.michael.roam.ui.ScreensTest" time="0.787"/>
+  <testcase name="messages" classname="com.michael.roam.ui.ScreensTest" time="0.436"/>
+  <testcase name="sos" classname="com.michael.roam.ui.ScreensTest" time="2.467"/>
+  <testcase name="home" classname="com.michael.roam.ui.ScreensTest" time="1.351"/>
+  <testcase name="practiceMode" classname="com.michael.roam.ui.ScreensTest" time="1.555"/>
+  <testcase name="group" classname="com.michael.roam.ui.ScreensTest" time="0.511"/>
+  <testcase name="radio" classname="com.michael.roam.ui.ScreensTest" time="1.135"/>
+  <testcase name="lightUp" classname="com.michael.roam.ui.ScreensTest" time="0.752"/>
+  <testcase name="personCard" classname="com.michael.roam.ui.ScreensTest" time="0.38"/>
+  <testcase name="closeBy" classname="com.michael.roam.ui.ScreensTest" time="0.904"/>
+  <testcase name="homeStates" classname="com.michael.roam.ui.ScreensTest" time="0.788"/>
+  <testcase name="peopleList" classname="com.michael.roam.ui.ScreensTest" time="0.131"/>
+  <testcase name="settings" classname="com.michael.roam.ui.ScreensTest" time="1.067"/>
+  <testcase name="checkIns" classname="com.michael.roam.ui.ScreensTest" time="1.074"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

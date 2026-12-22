@@ -1,0 +1,6 @@
+run=22
+sha=ea6345614175628397184045796c01b6d8f467ae
+tests=success
+key=false
+apk=skipped
+smoke=success

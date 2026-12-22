@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.radio.SessionTest" tests="46" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:08:12" hostname="runnervmee2he" time="0.693">
+  <properties/>
+  <testcase name="an unreadable setting doesn't end the connection" classname="com.michael.roam.radio.SessionTest" time="0.045"/>
+  <testcase name="setting a region keeps the rest and lets waiting messages go" classname="com.michael.roam.radio.SessionTest" time="0.102"/>
+  <testcase name="an answer that never comes ends as no relay" classname="com.michael.roam.radio.SessionTest" time="0.132"/>
+  <testcase name="group messages wait when the radio was reset while away" classname="com.michael.roam.radio.SessionTest" time="0.008"/>
+  <testcase name="syncs in two stages and sets the clock" classname="com.michael.roam.radio.SessionTest" time="0.006"/>
+  <testcase name="a cleared packet isn't tried again" classname="com.michael.roam.radio.SessionTest" time="0.01"/>
+  <testcase name="a channel that's already there isn't written again" classname="com.michael.roam.radio.SessionTest" time="0.014"/>
+  <testcase name="a packet called off while it waits its turn isn't written" classname="com.michael.roam.radio.SessionTest" time="0.007"/>
+  <testcase name="roles that don't suit a crew are pointed out" classname="com.michael.roam.radio.SessionTest" time="0.02"/>
+  <testcase name="the crew channel is written and read back" classname="com.michael.roam.radio.SessionTest" time="0.004"/>
+  <testcase name="the radio's number can change without a reconnect" classname="com.michael.roam.radio.SessionTest" time="0.004"/>
+  <testcase name="texts keep to the radio's limit" classname="com.michael.roam.radio.SessionTest" time="0.01"/>
+  <testcase name="without any confirmation it says so" classname="com.michael.roam.radio.SessionTest" time="0.022"/>
+  <testcase name="alerts, places and private packets are held back, and one port doesn't block another" classname="com.michael.roam.radio.SessionTest" time="0.014"/>
+  <testcase name="group messages never reach another radio's public channel" classname="com.michael.roam.radio.SessionTest" time="0.015"/>
+  <testcase name="no relay heard is not the same as failed" classname="com.michael.roam.radio.SessionTest" time="0.007"/>
+  <testcase name="limits carry over a reconnect" classname="com.michael.roam.radio.SessionTest" time="0.004"/>
+  <testcase name="only the newest waiting position is kept" classname="com.michael.roam.radio.SessionTest" time="0.008"/>
+  <testcase name="a lost notification is caught by the slow check" classname="com.michael.roam.radio.SessionTest" time="0.027"/>
+  <testcase name="a new name brings its key along" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="relayed and delivered mean different things and never go back" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="a new name keeps the rest of the owner" classname="com.michael.roam.radio.SessionTest" time="0.028"/>
+  <testcase name="a refused packet goes again under a new id and keeps its name in the app" classname="com.michael.roam.radio.SessionTest" time="0.012"/>
+  <testcase name="too long a message fails at once" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="a full radio is tried again, a transmitter that's off is not" classname="com.michael.roam.radio.SessionTest" time="0.01"/>
+  <testcase name="own telemetry is the radio's battery" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="a radio that ignores the channel is not believed" classname="com.michael.roam.radio.SessionTest" time="0.004"/>
+  <testcase name="a refused or unanswered channel change doesn't block the group for good" classname="com.michael.roam.radio.SessionTest" time="0.022"/>
+  <testcase name="a packet the radio lost is sent again with the same id" classname="com.michael.roam.radio.SessionTest" time="0.008"/>
+  <testcase name="matching an invite changes preset, region and slot only" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="a backup the radio changes a little isn't rewritten forever" classname="com.michael.roam.radio.SessionTest" time="0.008"/>
+  <testcase name="messages written while away go out in order" classname="com.michael.roam.radio.SessionTest" time="0.006"/>
+  <testcase name="settings fail politely with no radio around" classname="com.michael.roam.radio.SessionTest" time="0.001"/>
+  <testcase name="each packet is handed out once, even after a resync" classname="com.michael.roam.radio.SessionTest" time="0.004"/>
+  <testcase name="says when the firmware is too old" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="a reply to a request proves it arrived" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="a drop mid-queue loses nothing and repeats nothing" classname="com.michael.roam.radio.SessionTest" time="0.011"/>
+  <testcase name="screen time survives the restart and keeps the other settings" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="nothing slips out while the channel is being changed back" classname="com.michael.roam.radio.SessionTest" time="0.063"/>
+  <testcase name="a managed radio is left alone" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="an SOS jumps the queue" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="precision changes without a restart" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="a radio that goes quiet during sync is given up on" classname="com.michael.roam.radio.SessionTest" time="0.021"/>
+  <testcase name="background goes last" classname="com.michael.roam.radio.SessionTest" time="0.002"/>
+  <testcase name="cleared packets never go out" classname="com.michael.roam.radio.SessionTest" time="0.003"/>
+  <testcase name="packets compare by content" classname="com.michael.roam.radio.SessionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

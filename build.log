@@ -1,0 +1,625 @@
+Downloading https://services.gradle.org/distributions/gradle-8.12-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.12!
+
+Here are the highlights of this release:
+ - Enhanced error and warning reporting with the Problems API
+ - File-system watching support on Alpine Linux
+ - Build and test Swift 6 libraries and apps
+
+For more details see https://docs.gradle.org/8.12/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.12/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugKotlin
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugJavaResource
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libmaplibre.so.
+
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+CloseFindTest > someone muted, or the switch off, asks quietly STARTED
+
+CloseFindTest > no is an answer, and silence is told apart from it STARTED
+
+CloseFindTest > sharing off means no signal, unless I light up myself STARTED
+
+CloseFindTest > a light goes out by itself STARTED
+
+CloseFindTest > a phone that vanishes doesn't keep the signal on STARTED
+
+CloseFindTest > warmer, colder and steady STARTED
+
+CloseFindTest > far away nothing is sent or listened for STARTED
+
+CloseFindTest > one blocked packet changes nothing STARTED
+
+CloseFindTest > finding turns their signal on, and leaving turns it off STARTED
+
+CloseFindTest > only the group can read a code, and only for the right person STARTED
+
+CloseFindTest > a request the radio kept for a while, or one to the whole group, does nothing STARTED
+
+CloseFindTest > asking again and again rings once a minute STARTED
+
+CloseFindTest > asking rings, yes lights up, found ends it STARTED
+
+CloseFindTest > packets survive the trip STARTED
+
+PracticeTest > nothing in practice reaches the radio, the storage or an alarm STARTED
+
+PracticeTest > the pretend group answers and moves STARTED
+
+RoamEngineTest > lora is kept even when the radio already had the group's key STARTED
+
+RoamEngineTest > nothing goes out before the radio is set up STARTED
+
+RoamEngineTest > sos without radio or position, through a restart STARTED
+
+RoamEngineTest > joining matches the crew's radio settings STARTED
+
+RoamEngineTest > the search is passed through STARTED
+
+RoamEngineTest > someone on the move is known as such STARTED
+
+RoamEngineTest > custom radio settings are left alone STARTED
+
+RoamEngineTest > off by default STARTED
+
+RoamEngineTest > sharing off also silences the radio STARTED
+
+RoamEngineTest > a thread on screen doesn't notify STARTED
+
+RoamEngineTest > an sos waits for a region and says so STARTED
+
+RoamEngineTest > the first original comes back after any number of groups STARTED
+
+RoamEngineTest > setting up with sharing off never opens it STARTED
+
+RoamEngineTest > sos from press to safe STARTED
+
+RoamEngineTest > closing an sos never hides the next one STARTED
+
+RoamEngineTest > it says when my sos stops repeating STARTED
+
+RoamEngineTest > an sos opens the channel for its position and closes it again STARTED
+
+RoamEngineTest > the map hears about what people sent, and about nothing else STARTED
+
+RoamEngineTest > sharing off means off STARTED
+
+RoamEngineTest > places appear, warn and vanish STARTED
+
+RoamEngineTest > the updater knows about an sos STARTED
+
+RoamEngineTest > an answer waits for the radio, and a hand is asked for out loud STARTED
+
+RoamEngineTest > standing still costs one keepalive per 15 minutes STARTED
+
+RoamEngineTest > gps is needed only for sharing or my sos STARTED
+
+RoamEngineTest > putting things back doesn't write forever STARTED
+
+RoamEngineTest > everyone OK, asked and answered once each STARTED
+
+RoamEngineTest > people on the official app are asked in words and answer in words STARTED
+
+RoamEngineTest > separation and range only listen STARTED
+
+RoamEngineTest > new radio, same person STARTED
+
+RoamEngineTest > leaving drops everything that waits STARTED
+
+RoamEngineTest > joining, chatting and reacting STARTED
+
+RoamEngineTest > another channel that still shares is pointed out STARTED
+
+RoamEngineTest > a radio that won't change is asked again, not constantly STARTED
+
+RoamEngineTest > an unconfirmed sos isn't left behind when I'm safe STARTED
+
+RoamEngineTest > only the group's key or a member's own proves who sent it STARTED
+
+RoamEngineTest > one answer, a little later, and it's counted STARTED
+
+RoamEngineTest > an sos counts as sent only when the radio took it STARTED
+
+RoamEngineTest > leaving puts the old channel back STARTED
+
+RoamEngineTest > a radio on another channel gets nothing, and everything goes out later STARTED
+
+RoamEngineTest > a late confirmation of an old sos doesn't count for a new one STARTED
+
+RoamEngineTest > everything for the group carries its key STARTED
+
+RoamEngineTest > other channels and strangers STARTED
+
+RoamEngineTest > messages wait for the radio, in order, through a restart STARTED
+
+RoamEngineTest > finding someone keeps their position fresh only while it's needed STARTED
+
+RoamEngineTest > finding doesn't get past the other person's switch STARTED
+
+RoamPacketTest > everything survives a round trip STARTED
+
+RoamPacketTest > long names are cut between characters STARTED
+
+RoamPacketTest > sos text reads back STARTED
+
+RoamPacketTest > bytes match the documented layout STARTED
+
+RoamPacketTest > rubbish is ignored STARTED
+
+RoamPacketTest > text is split to fit STARTED
+
+RoamPacketTest > checkInPackets STARTED
+
+RulesTest > repeated sos is one sos STARTED
+
+RulesTest > battery warning rearms STARTED
+
+RulesTest > absurd radio clocks lose to the phone STARTED
+
+RulesTest > the position after an sos carries its true age STARTED
+
+RulesTest > closed and ended calls stay down, new ones never do STARTED
+
+RulesTest > the radio's own reports follow the switch STARTED
+
+RulesTest > one answer per 30 seconds STARTED
+
+RulesTest > sos schedule STARTED
+
+RulesTest > the sharing switch only yields to my own sos STARTED
+
+RulesTest > delivery is never taken back STARTED
+
+RulesTest > place kinds survive the trip through an icon STARTED
+
+RulesTest > distance and time must both pass STARTED
+
+RulesTest > same person is offered once per pair STARTED
+
+RulesTest > vague fixes stay home STARTED
+
+StoreTest > everything comes back STARTED
+
+WatchTest > find is silent while both stand still, and starts again when I walk STARTED
+
+WatchTest > far needs positions that can prove it STARTED
+
+WatchTest > a check-in reads the same from the text as from the packet STARTED
+
+WatchTest > quiet is said once per silence STARTED
+
+WatchTest > far is said once, after they were near STARTED
+
+WatchTest > only a plain yes is a yes STARTED
+
+WatchTest > find asks at once, unless the position is brand new STARTED
+
+WatchTest > range squares are square anywhere STARTED
+
+WatchTest > find keeps asking while someone moves, with a gap STARTED
+
+WatchTest > moving is judged from two positions STARTED
+
+WatchTest > range squares add up and forget the oldest STARTED
+
+WatchTest > find backs off without an answer STARTED
+
+WatchTest > going back and forth over the line doesn't nag STARTED
+
+WatchTest > my own radio being away isn't their silence STARTED
+
+AreasTest > aDayOutFitsAndAStateDoesNot STARTED
+
+AreasTest > names STARTED
+
+AreasTest > estimatesGrowWithSizeAndDetail STARTED
+
+AreasTest > rasterZoomIsOneLower STARTED
+
+AreasTest > neverCallsAnEmptyAreaSaved STARTED
+
+AreasTest > streetsStayInsideOpenFreeMapsTerms STARTED
+
+AreasTest > savedTilesMayBeShownWhenStale STARTED
+
+AreasTest > hostedStylesMatchTheApp STARTED
+
+BubblesTest > thirtyPeopleAtAFestival STARTED
+
+BubblesTest > growsInOnce STARTED
+
+BubblesTest > whatEachBubbleSays STARTED
+
+BubblesTest > tailIsWeldedAndEven STARTED
+
+BubblesTest > ringsAndFlights STARTED
+
+BubblesTest > noOverlap STARTED
+
+BubblesTest > springsSettleAndTheTipStays STARTED
+
+BubblesTest > stillShowsTheEnd STARTED
+
+BubblesTest > tailsKeepTheirLength STARTED
+
+BubblesTest > aPlaceMovesMoreThanAPerson STARTED
+
+BubblesTest > aloneStandsUpright STARTED
+
+BubblesTest > beamTakesTheShortWay STARTED
+
+BubblesTest > aCrowdBecomesOneBubble STARTED
+
+BubblesTest > sameEveryTime STARTED
+
+BubblesTest > tapsGoToWhereTheBubbleIs STARTED
+
+BubblesTest > someoneWhoWasWalkingFadesSooner STARTED
+
+MapMathTest > ageing STARTED
+
+MapMathTest > tileCounts STARTED
+
+MapMathTest > lengthOnScreen STARTED
+
+MapMathTest > mercatorGoesBothWays STARTED
+
+MapMathTest > fitShowsEveryone STARTED
+
+MapScreensTest > bubblesSpreadOut STARTED
+
+MapScreensTest > bubblesInOneSpot STARTED
+
+MapScreensTest > bubblesAtAFestival STARTED
+
+MapScreensTest > updates STARTED
+
+MapScreensTest > releaseJson STARTED
+
+MapScreensTest > savedAreas STARTED
+
+MapScreensTest > accuracyCircle STARTED
+
+RetryTest > backs off only from a radio that fails at once STARTED
+
+RetryTest > hands over to Android after one direct try, and goes back to it STARTED
+
+RetryTest > a broken pairing slows down but never stops, and good reception clears it STARTED
+
+SessionTest > an unreadable setting doesn't end the connection STARTED
+
+SessionTest > setting a region keeps the rest and lets waiting messages go STARTED
+
+SessionTest > an answer that never comes ends as no relay STARTED
+
+SessionTest > group messages wait when the radio was reset while away STARTED
+
+SessionTest > syncs in two stages and sets the clock STARTED
+
+SessionTest > a cleared packet isn't tried again STARTED
+
+SessionTest > a channel that's already there isn't written again STARTED
+
+SessionTest > a packet called off while it waits its turn isn't written STARTED
+
+SessionTest > roles that don't suit a crew are pointed out STARTED
+
+SessionTest > the crew channel is written and read back STARTED
+
+SessionTest > the radio's number can change without a reconnect STARTED
+
+SessionTest > texts keep to the radio's limit STARTED
+
+SessionTest > without any confirmation it says so STARTED
+
+SessionTest > alerts, places and private packets are held back, and one port doesn't block another STARTED
+
+SessionTest > group messages never reach another radio's public channel STARTED
+
+SessionTest > no relay heard is not the same as failed STARTED
+
+SessionTest > limits carry over a reconnect STARTED
+
+SessionTest > only the newest waiting position is kept STARTED
+
+SessionTest > a lost notification is caught by the slow check STARTED
+
+SessionTest > a new name brings its key along STARTED
+
+SessionTest > relayed and delivered mean different things and never go back STARTED
+
+SessionTest > a new name keeps the rest of the owner STARTED
+
+SessionTest > a refused packet goes again under a new id and keeps its name in the app STARTED
+
+SessionTest > too long a message fails at once STARTED
+
+SessionTest > a full radio is tried again, a transmitter that's off is not STARTED
+
+SessionTest > own telemetry is the radio's battery STARTED
+
+SessionTest > a radio that ignores the channel is not believed STARTED
+
+SessionTest > a refused or unanswered channel change doesn't block the group for good STARTED
+
+SessionTest > a packet the radio lost is sent again with the same id STARTED
+
+SessionTest > matching an invite changes preset, region and slot only STARTED
+
+SessionTest > a backup the radio changes a little isn't rewritten forever STARTED
+
+SessionTest > messages written while away go out in order STARTED
+
+SessionTest > settings fail politely with no radio around STARTED
+
+SessionTest > each packet is handed out once, even after a resync STARTED
+
+SessionTest > says when the firmware is too old STARTED
+
+SessionTest > a reply to a request proves it arrived STARTED
+
+SessionTest > a drop mid-queue loses nothing and repeats nothing STARTED
+
+SessionTest > screen time survives the restart and keeps the other settings STARTED
+
+SessionTest > nothing slips out while the channel is being changed back STARTED
+
+SessionTest > a managed radio is left alone STARTED
+
+SessionTest > an SOS jumps the queue STARTED
+
+SessionTest > precision changes without a restart STARTED
+
+SessionTest > a radio that goes quiet during sync is given up on STARTED
+
+SessionTest > background goes last STARTED
+
+SessionTest > cleared packets never go out STARTED
+
+SessionTest > packets compare by content STARTED
+
+WireTest > region change keeps every other lora field STARTED
+
+WireTest > patch copies unknown fields of every type byte for byte STARTED
+
+WireTest > position matches the official bytes STARTED
+
+WireTest > waypoint never turns a past expiry into no expiry STARTED
+
+WireTest > a position without coordinates is no position STARTED
+
+WireTest > matching an invite keeps other lora fields and clears a fixed frequency STARTED
+
+WireTest > takes the first channel only STARTED
+
+WireTest > packets match the official bytes STARTED
+
+WireTest > putting a channel backup back changes nothing in it STARTED
+
+WireTest > a damaged crew name doesn't spoil the invite STARTED
+
+WireTest > reads what the radio says about itself STARTED
+
+WireTest > waypoint matches the official bytes STARTED
+
+WireTest > rename keeps every other owner field STARTED
+
+WireTest > waypoint names are cut at a character STARTED
+
+WireTest > reads waypoints STARTED
+
+WireTest > admin messages match the official bytes STARTED
+
+WireTest > things from newer firmware are skipped, never fatal STARTED
+
+WireTest > compares firmware versions STARTED
+
+WireTest > invite matches the official channel link STARTED
+
+WireTest > a frequency set by hand counts as custom settings STARTED
+
+WireTest > reads acknowledgements STARTED
+
+WireTest > reads names and battery STARTED
+
+WireTest > refuses public keys and things that aren't invites STARTED
+
+WireTest > reads every official link form STARTED
+
+WireTest > patch creates a missing nested message and replaces repeats STARTED
+
+WireTest > reads positions STARTED
+
+WireTest > crew channel is private and exact STARTED
+
+WireTest > reads channels STARTED
+
+WireTest > screen time change keeps every other display field STARTED
+
+WireTest > invite survives the round trip STARTED
+
+WireTest > any single damaged byte is survivable STARTED
+
+WireTest > reads nodes STARTED
+
+WireTest > reads packets STARTED
+
+BehaviorTest > oneTapAnswersACheckIn STARTED
+
+BehaviorTest > homeAloneReadsNothing STARTED
+
+BehaviorTest > fullHoldSendsSos STARTED
+
+BehaviorTest > findingStopsWithTheScreen STARTED
+
+BehaviorTest > messagesUnderAnSosAreNotRead STARTED
+
+BehaviorTest > practiceDraftsStayInPractice STARTED
+
+BehaviorTest > draftsOutliveTheScreen STARTED
+
+BehaviorTest > shortPressOnSosExplainsAndSendsNothing STARTED
+
+BehaviorTest > practiceNeverSendsAnSosAndSaysSo STARTED
+
+BehaviorTest > firstRunGoesNameGroupRadioMap STARTED
+
+FormatTest > composerSaysWhenMessagesWait STARTED
+
+FormatTest > chatListLines STARTED
+
+FormatTest > sosClaimsOnlyWhatHappened STARTED
+
+FormatTest > ticksClaimOnlyWhatWasProved STARTED
+
+FormatTest > stripIsQuietOnlyWhenHealthy STARTED
+
+FormatTest > whereNeedsBothEndsAndAdmitsDoubt STARTED
+
+FormatTest > agesOfSomeoneFollowed STARTED
+
+FormatTest > routesSurviveEncoding STARTED
+
+FormatTest > sharedLocationNameFitsTheRadio STARTED
+
+FormatTest > ages STARTED
+
+FormatTest > days STARTED
+
+FormatTest > threadsGroupBySenderAndDay STARTED
+
+FormatTest > bytes STARTED
+
+FormatTest > names STARTED
+
+FormatTest > namesReadInEveryColour STARTED
+
+FormatTest > directions STARTED
+
+FormatTest > distances STARTED
+
+FormatTest > failuresDontDenyWhatMayHaveGoneOut STARTED
+
+FormatTest > peopleSortByDistanceThenRecency STARTED
+
+FormatTest > haversineMatchesOneMinuteOfLatitude STARTED
+
+FormatTest > anSosBreaksARun STARTED
+
+ScreensTest > person STARTED
+
+ScreensTest > places STARTED
+
+ScreensTest > separationAndRange STARTED
+
+ScreensTest > thread STARTED
+
+ScreensTest > finding STARTED
+
+ScreensTest > homeWithoutLocationPermission STARTED
+
+ScreensTest > firstRun STARTED
+
+ScreensTest > messages STARTED
+
+ScreensTest > sos STARTED
+
+ScreensTest > home STARTED
+
+ScreensTest > practiceMode STARTED
+
+ScreensTest > group STARTED
+
+ScreensTest > radio STARTED
+
+ScreensTest > lightUp STARTED
+
+ScreensTest > personCard STARTED
+
+ScreensTest > closeBy STARTED
+
+ScreensTest > homeStates STARTED
+
+ScreensTest > peopleList STARTED
+
+ScreensTest > settings STARTED
+
+ScreensTest > checkIns STARTED
+
+UpdateRulesTest > hashes STARTED
+
+UpdateRulesTest > problems STARTED
+
+UpdateRulesTest > releases STARTED
+
+UpdateRulesTest > tags STARTED
+
+UpdateRulesTest > notes STARTED
+
+UpdateRulesTest > steps STARTED
+
+UpdateRulesTest > whenToLook STARTED
+
+UpdateRulesTest > onlyTheRealThingInstalls STARTED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/test-1797966306034.json
+
+BUILD SUCCESSFUL in 3m 38s
+45 actionable tasks: 45 executed
+ROAM_SIGNING_KEY isn't set, so no installable release can be made.
