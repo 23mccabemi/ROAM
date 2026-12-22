@@ -40,11 +40,13 @@ class RoamPacketTest {
 
     @Test fun `sos text reads back`() {
         val at = GeoPoint(34.2257, -77.872)
-        assertEquals("SOS Jake 34.225700,-77.872000 \u0007", AlertText.sos("Jake", at))
-        assertEquals("SOS Jake no location yet \u0007", AlertText.sos("Jake", null))
-        assertEquals(AlertText.Sos("Jake", at), AlertText.parse(AlertText.sos("Jake", at)))
-        assertEquals(AlertText.Sos("Jo Ann 2", at), AlertText.parse(AlertText.sos("Jo Ann 2", at)))
-        assertEquals(AlertText.Sos("Jake", null), AlertText.parse(AlertText.sos("Jake", null)))
+        assertEquals("SOS Jake 34.225700,-77.872000 #0af \u0007", AlertText.sos("Jake", at, 0xAF))
+        assertEquals("SOS Jake no location yet #fff \u0007", AlertText.sos("Jake", null, 0xFFF))
+        assertEquals(AlertText.Sos("Jake", at, call = 0xAF), AlertText.parse(AlertText.sos("Jake", at, 0xAF)))
+        assertEquals(AlertText.Sos("Jo Ann #2", at, call = 1), AlertText.parse(AlertText.sos("Jo Ann #2", at, 1)))
+        assertEquals(AlertText.Sos("Jake", null, call = 2), AlertText.parse(AlertText.sos("Jake", null, 2)))
+        assertEquals("without a number", AlertText.Sos("Jake", at), AlertText.parse("SOS Jake 34.225700,-77.872000 \u0007"))
+        assertTrue(AlertText.callOf(1_790_000_000_000L) in 0..0xFFF)
         assertEquals(AlertText.Safe("Jake"), AlertText.parse(AlertText.safe("Jake")))
         assertEquals(AlertText.Sos(null, null, "Help at the river"), AlertText.parse("Help at the river\u0007"))
         assertTrue(AlertText.parse("") is AlertText.Sos)

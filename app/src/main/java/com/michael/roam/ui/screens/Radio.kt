@@ -110,17 +110,25 @@ private fun BigState(text: String) {
 @Composable
 private fun FindRadio(api: RoamApi) {
     val found by api.found.collectAsStateWithLifecycle()
+    val scanning by api.scanning.collectAsStateWithLifecycle()
     // Scanning costs battery, so it only runs while the list is on screen.
     LifecycleResumeEffect(Unit) {
         api.startScan()
         onPauseOrDispose { api.stopScan() }
     }
     Body("Turn your radio on and keep it close.")
-    if (LocalStill.current) Hairline() else LinearProgressIndicator(
-        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 16.dp),
-        color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.outlineVariant,
+    when {
+        LocalStill.current -> Hairline()
+        scanning -> LinearProgressIndicator(
+            Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 16.dp),
+            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.outlineVariant,
+        )
+        else -> QuietButton("Look again", Modifier.padding(horizontal = Gutter, vertical = 16.dp)) { api.startScan() }
+    }
+    if (found.isEmpty()) Small(
+        if (scanning) "Looking for Meshtastic radios. If yours is connected to another phone or the Meshtastic app, disconnect it there first."
+        else "No radio found. Check that it's on and close by, and that it isn't connected to another phone or the Meshtastic app.",
     )
-    if (found.isEmpty()) Small("Looking for Meshtastic radios. If yours is connected to another phone or the Meshtastic app, disconnect it there first.")
     found.sortedWith(compareByDescending<FoundRadio> { it.paired }.thenByDescending { it.rssi }).forEach { f ->
         Line(f.name, detail = if (f.paired) "Used with this phone before" else signalWords(f.rssi), onClick = { api.connect(f.address) })
         Hairline()

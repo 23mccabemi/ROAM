@@ -12,8 +12,10 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -169,6 +171,22 @@ class Notifications(private val context: Context) : Alerts {
         main.post { alarm.buzz() }
     }
 
+    override fun mySosStopped(stopped: Boolean) {
+        if (!stopped) return manager.cancel("mySosStopped", ID)
+        val text = "ROAM has stopped repeating it. If you still need help, open ROAM, end it and start a new one."
+        show(
+            "mySosStopped",
+            base(MY_SOS, "mySos")
+                .setContentTitle("Your SOS is no longer being sent")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .build()
+        )
+        main.post { alarm.buzz() }
+    }
+
     override fun lowRadioBattery(percent: Int?) {
         if (percent == null) return manager.cancel("battery", ID)
         show(
@@ -201,6 +219,25 @@ class Notifications(private val context: Context) : Alerts {
 
         private var icon: IconCompat? = null
 
+        private const val NOT_LISTENING = "not_listening"
+
+        /** Android kept the background service from starting, so nothing can be received until ROAM is opened. */
+        fun notListening(context: Context, show: Boolean) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (!show) return manager.cancel(NOT_LISTENING, ID)
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            manager.notify(
+                NOT_LISTENING, ID,
+                NotificationCompat.Builder(context, LINK)
+                    .setSmallIcon(icon(context))
+                    .setContentTitle("ROAM isn't listening")
+                    .setContentText("Open ROAM to connect to your radio again.")
+                    .setContentIntent(open(context, "radio"))
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }
+
         /** The launcher's white mark, without the wide margin that launcher icons need. */
         @Synchronized
         fun icon(context: Context): IconCompat = icon ?: run {
@@ -224,6 +261,8 @@ class Notifications(private val context: Context) : Alerts {
 /** Sound and vibration that don't stop by themselves. Main thread only. */
 private class Alarm(private val context: Context) {
     private var player: MediaPlayer? = null
+    /** For phones with no alarm, ringtone or notification sound set. */
+    private var tone: ToneGenerator? = null
     private var on = false
     private val usage = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
@@ -236,10 +275,18 @@ private class Alarm(private val context: Context) {
         if (want) {
             vibrate(longArrayOf(0, 600, 300, 600, 300, 600, 1200), repeat = 0)
             player = play()
+            if (player == null) tone = try {
+                ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME).apply { startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK) }
+            } catch (e: RuntimeException) {
+                Log.w("ROAM", "No tone either", e)
+                null
+            }
         } else {
             vibrator?.cancel()
             player?.run { try { stop() } catch (e: IllegalStateException) { Log.w("ROAM", e) }; release() }
             player = null
+            tone?.run { stopTone(); release() }
+            tone = null
         }
     }
 

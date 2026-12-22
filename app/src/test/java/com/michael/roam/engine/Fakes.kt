@@ -48,6 +48,7 @@ class FakeTime(var ms: Long = 1_790_000_000_000L) : CoroutineDispatcher(), Clock
 class FakeRadio(val node: NodeNum, seed: Int = node.toInt()) : Radio {
     override val status = MutableStateFlow(RadioStatus())
     override val found = MutableStateFlow<List<FoundRadio>>(emptyList())
+    override val scanning = MutableStateFlow(false)
     override val channels = MutableStateFlow<List<ChannelInfo>>(emptyList())
     override val lora = MutableStateFlow<LoraInfo?>(LoraInfo(true, 0, 1, 3, 0))
     private val bus = Channel<RadioEvent>(Channel.UNLIMITED)
@@ -61,6 +62,11 @@ class FakeRadio(val node: NodeNum, seed: Int = node.toInt()) : Radio {
     val cleared = mutableListOf<(OutPacket) -> Boolean>()
     /** Set to make the radio refuse channel writes. */
     var stubborn = false
+    var channelWrites = 0
+    var loraWrites = 0
+    /** What the radio says to a packet: takes it, refuses it for this reason, or says nothing at all. */
+    var refusal: String? = null
+    var silent = false
     /** How long a channel write takes. */
     var writing: suspend () -> Unit = {}
     var deliver: (Long, OutPacket) -> Unit = { _, _ -> }
@@ -84,10 +90,12 @@ class FakeRadio(val node: NodeNum, seed: Int = node.toInt()) : Radio {
     override fun send(packet: OutPacket): Long {
         val id = random.nextLong(1, BROADCAST)
         sent += id to packet
-        deliver(id, packet)
+        if (!silent) refusal.let { if (it == null) emit(RadioEvent.Sending(id)) else emit(RadioEvent.Failed(id, it, false)) }
+        if (!silent && refusal == null) deliver(id, packet)
         return id
     }
     override suspend fun writeChannel(channel: ChannelInfo): Boolean {
+        channelWrites++
         writing()
         if (stubborn) return false
         channels.value = listOf(channel) + channels.value.filter { it.index != channel.index }
@@ -95,7 +103,7 @@ class FakeRadio(val node: NodeNum, seed: Int = node.toInt()) : Radio {
     }
     override fun clearQueue(match: (OutPacket) -> Boolean) { cleared += match }
     override suspend fun setRegion(code: Int): Boolean { lora.value = lora.value?.copy(region = code); return true }
-    override suspend fun writeLora(lora: LoraInfo): Boolean { this.lora.value = lora; return true }
+    override suspend fun writeLora(lora: LoraInfo): Boolean { loraWrites++; if (stubborn || !lora.usePreset) return false; this.lora.value = lora; return true }
     override suspend fun setOwner(longName: String, shortName: String) = true
     override suspend fun setScreenSeconds(seconds: Int) = true
 }
@@ -134,7 +142,8 @@ class FakeLocation : LocationSource {
     override val fix = MutableStateFlow<Fix?>(null)
     override val problem = MutableStateFlow<LocationProblem?>(null)
     override val heading = MutableStateFlow<Float?>(null)
-    override fun setPace(pace: LocationPace, urgent: Boolean) = Unit
+    var needed = true
+    override fun setPace(pace: LocationPace, urgent: Boolean, sharing: Boolean) { needed = urgent || sharing }
     override fun setCompass(on: Boolean) = Unit
     override fun refresh() = Unit
 }
@@ -144,6 +153,8 @@ class FakeAlerts : Alerts {
     val placed = mutableListOf<Place>()
     var alarm = false
     var stuck: String? = null
+    var stopped = false
+    override fun mySosStopped(stopped: Boolean) { this.stopped = stopped }
     override fun messages(thread: ThreadId, title: String, group: Boolean, unread: List<Message>) { buzzed += unread.last() }
     override fun clearThread(thread: ThreadId) = Unit
     override fun place(place: Place) { placed += place }
@@ -158,6 +169,8 @@ class FakeHost : Host {
     var front = false
     var running = false
     var sos = false
+    var awake = false
+    override fun keepAwake(on: Boolean) { awake = on }
     override fun sosActive(on: Boolean) { sos = on }
     override fun inFront() = front
     override fun phoneBattery() = 80

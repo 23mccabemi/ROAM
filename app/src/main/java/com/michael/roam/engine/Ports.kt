@@ -50,7 +50,8 @@ interface LocationSource {
     val fix: StateFlow<Fix?>
     val problem: StateFlow<LocationProblem?>
     val heading: StateFlow<Float?>
-    fun setPace(pace: LocationPace, urgent: Boolean)
+    /** In the background, the GPS runs only while [sharing] or [urgent] (my own SOS). */
+    fun setPace(pace: LocationPace, urgent: Boolean, sharing: Boolean)
     fun setCompass(on: Boolean)
     /** After a permission change. */
     fun refresh()
@@ -66,6 +67,8 @@ interface Alerts {
     fun sos(open: List<CrewSos>, alarm: Boolean)
     /** My own SOS can't go out right now. Null when it can. */
     fun mySosStuck(reason: String?)
+    /** My own SOS has been repeated for as long as it will be. False takes the notification away. */
+    fun mySosStopped(stopped: Boolean)
     /** Null takes the warning away. */
     fun lowRadioBattery(percent: Int?)
     fun clearAll()
@@ -76,6 +79,8 @@ interface Host {
     fun phoneBattery(): Int?
     /** True while my SOS is on or someone else's is still sounding: nothing may restart the app. */
     fun sosActive(on: Boolean)
+    /** Keeps the processor running, so an SOS is repeated on time. Called often: it has to be cheap. */
+    fun keepAwake(on: Boolean)
     /** Starts or stops the background service. */
     fun keepRunning(on: Boolean)
 }
@@ -101,8 +106,12 @@ data class Saved(
     val mySos: MySos? = null,
     val mySosFirstSentMs: Long? = null,
     val mySosMessage: Long = 0,
+    /** Handed to the radio at least once, so someone may have heard it even if the radio never confirmed. */
+    val mySosTried: Boolean = false,
     val safe: SafeOwed? = null,
+    /** Node to the number of its last call that is over, and of the one that's open. */
     val closedSos: Map<NodeNum, Long> = emptyMap(),
+    val sosCalls: Map<NodeNum, Long> = emptyMap(),
     val notSamePerson: Set<Pair<NodeNum, NodeNum>> = emptySet(),
     val hiddenPlaces: Set<Long> = emptySet(),
     /** Places whose removal still has to be told to the crew. */
@@ -126,11 +135,14 @@ data class SavedCrew(
     val sealedLink: String? = null,
 )
 
+/** What a radio was like before ROAM changed it. Each part is taken once, and dropped once it's back. */
 data class SavedChannel(
-    val role: Int, val name: String, val sealedPsk: String, val positionPrecision: Int?, val sealedRaw: String?,
+    val role: Int = 1, val name: String = "", /** Empty when there's no channel to put back. */ val sealedPsk: String = "", val positionPrecision: Int? = null, val sealedRaw: String? = null,
     /** Set only when joining changed the radio's LoRa settings. */
     val lora: LoraInfo? = null,
+    /** Failed attempts to put it back. Each one wears the radio's memory a little, so they end. */
+    val tries: Int = 0,
 )
 
-/** "I'm safe" goes out until it's relayed, a few times at most. */
+/** "I'm safe" goes out until it's relayed, a few times at most. [times] counts what the radio accepted. */
 data class SafeOwed(val message: Long, val times: Int = 0, val nextMs: Long = 0)

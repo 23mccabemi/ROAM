@@ -21,6 +21,8 @@ interface RoamApi {
     val request: StateFlow<LocationRequest?>
     /** Radios seen by the current scan. Empty when not scanning. */
     val found: StateFlow<List<FoundRadio>>
+    /** A search for radios is running. */
+    val scanning: StateFlow<Boolean>
     /** A member who looks like the same person on a new radio: old node to new node. */
     val samePerson: StateFlow<Pair<Member, Member>?>
     /** Short confirmations and errors for a snackbar. */

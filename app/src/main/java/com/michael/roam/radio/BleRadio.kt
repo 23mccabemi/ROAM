@@ -18,6 +18,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
@@ -52,6 +53,16 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
     override val events: Flow<RadioEvent> = session.events
     private val _found = MutableStateFlow<List<FoundRadio>>(emptyList())
     override val found: StateFlow<List<FoundRadio>> = _found.asStateFlow()
+
+    private val _scanning = MutableStateFlow(false)
+    override val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+
+    /**
+     * Keeps the phone awake just long enough to connect again or hand the waiting to Android. Always taken with a time
+     * limit, and let go as soon as either is done.
+     */
+    private val awake: PowerManager.WakeLock? = app.getSystemService(PowerManager::class.java)
+        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roam:reconnect")?.apply { setReferenceCounted(false) }
 
     /** The radio the user chose. Null after [disconnect]. */
     @Volatile private var wanted: String? = null
@@ -142,26 +153,36 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
 
     private fun tryNow() { if (status.value.state != LinkState.READY) poke.trySend(Unit) }
 
-    /** Never gives up. Quick tries first, then Android itself watches for the radio, which costs almost no battery. */
-    private suspend fun keepConnected(address: String) {
-        var failures = 0
-        var badKeys = 0
+    private fun stayAwake() { awake?.acquire(AWAKE_MS) }
+
+    private fun mayDoze() { awake?.let { if (it.isHeld) it.release() } }
+
+    private suspend fun keepConnected(address: String) = try { keepTrying(address) } finally { mayDoze() }
+
+    /** Never gives up. After one direct try Android itself watches for the radio, which works in a sleeping phone. */
+    private suspend fun keepTrying(address: String) {
+        val retry = Retry()
         var hadLink = false
         while (true) {
             waitForBluetooth()
+            stayAwake()
             show(if (hadLink) LinkState.LOST else LinkState.CONNECTING, status.value.note)
             // A poke from before this attempt has nothing left to say.
             poke.tryReceive()
-            // Every other try stays direct, for phones where the patient kind never fires.
-            val patient = failures >= QUICK_TRIES && failures % 2 == 1
-            val link = BleTransport(app, adapter!!.getRemoteDevice(address))
+            val startedAt = SystemClock.elapsedRealtime()
+            val link = BleTransport(app, adapter!!.getRemoteDevice(address), ::stayAwake)
             transport = link
+            val calm = scope.launch {
+                status.first { it.state == LinkState.READY }
+                mayDoze()
+            }
+            var keyMismatch = false
             var note: String? = null
             var waitForUser = false
             var ran = false
             try {
                 nameOf(address)?.let { name -> session.status.update { it.copy(deviceName = name) } }
-                if (patient) openOrPoke(link) else link.open(false, CONNECT_MS)
+                if (retry.patient) openOrPoke(link) else link.open(false, CONNECT_MS)
                 ran = true
                 session.run(link)
             } catch (e: CancellationException) {
@@ -169,45 +190,45 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
             } catch (e: NoPermission) {
                 note = e.message
             } catch (e: StalePairing) {
-                // Once can be bad reception.
-                if (++badKeys >= 2) {
-                    note = "The phone and this radio no longer recognise each other. Forget the radio in the phone's Bluetooth settings, then connect again."
-                    waitForUser = true
-                }
+                keyMismatch = true
             } catch (e: PairingFailed) {
                 note = PAIRING_NOTE
             } catch (e: LinkLost) {
                 note = e.message
-            } catch (e: RuntimeException) {
+            } catch (e: Exception) {
                 // Some phones' Bluetooth code throws when it's restarting.
                 note = "The phone's Bluetooth had a problem. Trying again."
             } finally {
+                calm.cancel()
                 link.close()
                 transport = null
             }
 
             val worked = ran && session.synced
-            if (worked) { failures = 0; badKeys = 0; pairingFailures = 0; hadLink = true } else failures++
+            if (worked) { retry.worked(); pairingFailures = 0; hadLink = true }
+            else retry.failed(SystemClock.elapsedRealtime() - startedAt, keyMismatch)
             if (pairingFailures >= 2) {
                 note = "Pairing didn't finish. Tap reconnect to try again, then enter the code shown on the radio."
                 waitForUser = true
             } else if (pairingFailures == 1) note = PAIRING_NOTE
 
+            // Stays up while it keeps trying: bad reception can look the same, and then it clears by itself.
+            if (retry.pairingBroken && !waitForUser)
+                note = "The phone and this radio no longer recognise each other. If this doesn't clear, forget the radio in the phone's Bluetooth settings, then connect again."
             if (session.restarting) note = "The radio is restarting. This takes about 15 seconds."
             val state = if (hadLink || waitForUser) LinkState.LOST else LinkState.CONNECTING
             if (bluetoothOn() && canConnect()) show(state, note ?: "Looking for the radio.")
 
             if (waitForUser) {
                 poke.tryReceive()
+                mayDoze()
                 poke.receive()
-                failures = 0; badKeys = 0; pairingFailures = 0
+                retry.reset()
+                pairingFailures = 0
             } else {
-                val wait = when {
-                    session.restarting -> 3_000L
-                    patient -> 2_000L
-                    else -> (2_000L shl (failures - 1).coerceIn(0, 5)).coerceAtMost(60_000L)
-                }
-                if (withTimeoutOrNull(wait) { poke.receive() } != null) failures = 0
+                val wait = retry.waitMs(session.restarting)
+                if (wait > AWAKE_MS) mayDoze()
+                if (withTimeoutOrNull(wait) { poke.receive() } != null) retry.reset()
             }
         }
     }
@@ -220,7 +241,7 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
             poke.trySend(Unit)
         }
         try {
-            link.open(true, PATIENT_MS)
+            link.open(true, PATIENT_MS, ::mayDoze)
         } finally {
             cut.cancel()
         }
@@ -233,6 +254,7 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
                 !bluetoothOn() -> show(LinkState.BLUETOOTH_OFF, null)
                 else -> return
             }
+            mayDoze()
             // The slow check covers phones that don't announce it.
             withTimeoutOrNull(60_000) { poke.receive() }
         }
@@ -244,6 +266,7 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
                 scanEnd?.cancel()
                 scanEnd = null
                 scanner = null
+                _scanning.value = false
                 transport?.close()
                 if (wanted == null) showIdle() else show(LinkState.BLUETOOTH_OFF, null)
             }
@@ -328,6 +351,7 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
                 return@launch
             }
             scanner = s
+            _scanning.value = true
             scanEnd = scope.launch {
                 delay(SCAN_MS)
                 scanEnd = null
@@ -347,6 +371,7 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
     private fun stopScanning() {
         scanEnd?.cancel()
         scanEnd = null
+        _scanning.value = false
         val s = scanner ?: return
         scanner = null
         try { s.stopScan(onScan) } catch (e: SecurityException) { /* the scan ended with the permission */ } catch (e: IllegalStateException) { /* and with Bluetooth */ }
@@ -370,7 +395,9 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
 
         override fun onScanFailed(errorCode: Int) {
             // 1 means a scan is already running, which is fine.
-            if (errorCode != SCAN_FAILED_ALREADY_STARTED) session.notice("The phone wouldn't search for radios. Wait half a minute and try again.")
+            if (errorCode == SCAN_FAILED_ALREADY_STARTED) return
+            session.notice("The phone wouldn't search for radios. Wait half a minute and try again.")
+            scope.launch { stopScanning() }
         }
     }
 
@@ -389,7 +416,8 @@ class BleRadio(context: Context, scope: CoroutineScope) : Radio {
         const val CONNECT_MS = 35_000L
         const val PATIENT_MS = 15 * 60_000L
         const val SCAN_MS = 20_000L
-        const val QUICK_TRIES = 5
+        /** Covers one direct try and the longest ordinary pause. */
+        const val AWAKE_MS = 90_000L
         const val PAIRING_NOTE = "To pair, enter the code shown on the radio. A radio without a screen uses 123456."
     }
 }

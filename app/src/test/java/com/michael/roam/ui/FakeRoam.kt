@@ -30,6 +30,7 @@ class FakeRoam(
     override val crewSos = MutableStateFlow<List<CrewSos>>(emptyList())
     override val request = MutableStateFlow<LocationRequest?>(null)
     override val found = MutableStateFlow<List<FoundRadio>>(emptyList())
+    override val scanning = MutableStateFlow(false)
     override val samePerson = MutableStateFlow<Pair<Member, Member>?>(null)
     override val notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
 

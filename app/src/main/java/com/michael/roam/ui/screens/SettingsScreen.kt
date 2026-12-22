@@ -59,6 +59,12 @@ fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit, onBack: ()
         Hairline()
         Line("How often", value = paceName(s.pace), detail = paceDetail(s.pace, s.units), onClick = { pick = Pick.PACE })
 
+        val notify = rememberAsk(Need.NOTIFICATIONS) { api.permissionsChanged() }
+        if (!notify.granted) {
+            Section("Notifications")
+            Line("Notifications are off", detail = "You won't see messages or who sent an SOS unless ROAM is open. Tap to allow them.", onClick = notify.request)
+        }
+
         Section("Display")
         Line("Theme", value = themeName(s.theme), onClick = { pick = Pick.THEME })
         Hairline()

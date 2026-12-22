@@ -320,7 +320,7 @@ object Updates {
         val c = context.applicationContext
         if (flow.value !is UpdateState.Ready) return
         if (sosActive(c)) {
-            flow.value = readyState(c, "Your SOS is on. Installing would cut the radio link, so end the SOS first.")
+            flow.value = readyState(c, "An SOS is on. Installing would cut the radio link, so it has to end first.")
             return
         }
         if (!c.packageManager.canRequestPackageInstalls()) {
@@ -373,7 +373,7 @@ object Updates {
             // An SOS can start while the file is being copied.
             if (sosActive(c)) {
                 session.abandon()
-                flow.value = readyState(c, "Your SOS is on. Installing would cut the radio link, so end the SOS first.")
+                flow.value = readyState(c, "An SOS is on. Installing would cut the radio link, so it has to end first.")
                 return
             }
             // Android adds the result to this one, so it has to be changeable. It names its receiver, which newer versions require.

@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
@@ -32,7 +31,8 @@ import kotlinx.coroutines.launch
 /** Keeps the app alive in a pocket while there's a crew and a radio, connected or not. */
 class RoamService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var awake: PowerManager.WakeLock? = null
+    /** Location was allowed once, which lasts as long as the service does. */
+    private var hasLocation = false
     private var watching = false
 
     private val engine: RoamApi get() = (application as RoamApp).engine
@@ -55,7 +55,10 @@ class RoamService : Service() {
         val app = application as RoamApp
         engine
         if (!app.wantsService || !goForeground()) {
-            if (!running.value) stopSelf(startId)
+            if (!running.value) {
+                if (app.wantsService && !app.inFront.value) Notifications.notListening(this, true)
+                stopSelf(startId)
+            }
             return START_NOT_STICKY
         }
         watch()
@@ -65,7 +68,9 @@ class RoamService : Service() {
     /** False when Android won't allow it right now. The app works on in front, and tries again next time it's opened. */
     private fun goForeground(): Boolean {
         val radio = if (mayUseRadio(this)) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
-        val location = if (mayUseLocation(this)) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+        // From the background only the radio may be used. The location type follows when the app is opened.
+        val mayLocate = mayUseLocation(this) && (hasLocation || (application as RoamApp).inFront.value)
+        val location = if (mayLocate) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         val notification = notification(engine.radio.value, engine.mySos.value)
         // Location is refused when the app wasn't opened first. The radio link is still worth having.
         for (types in listOf(radio or location, radio).distinct()) {
@@ -73,6 +78,8 @@ class RoamService : Service() {
             try {
                 ServiceCompat.startForeground(this, NOTIFICATION, notification, types)
                 running.value = true
+                hasLocation = types and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0
+                Notifications.notListening(this, false)
                 return true
             } catch (e: SecurityException) {
                 Log.w("ROAM", "Service type refused", e)
@@ -88,25 +95,11 @@ class RoamService : Service() {
         watching = true
         scope.launch {
             combine(engine.radio, engine.mySos) { radio, sos -> radio to sos }
-                .distinctUntilChanged { a, b -> text(a.first, a.second) == text(b.first, b.second) && (a.second == null) == (b.second == null) }
+                .distinctUntilChanged { a, b -> text(a.first, a.second) == text(b.first, b.second) }
                 .collect { (radio, sos) ->
-                    keepAwake(sos != null)
                     // Updating a foreground notification needs no notification permission.
                     getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION, notification(radio, sos))
                 }
-        }
-    }
-
-    /** Timers stop when the phone sleeps, and an SOS has to be repeated on time. */
-    private fun keepAwake(on: Boolean) {
-        if (on && awake == null) {
-            awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roam:sos").apply {
-                setReferenceCounted(false)
-                acquire(3 * HOUR)
-            }
-        } else if (!on) {
-            awake?.let { if (it.isHeld) it.release() }
-            awake = null
         }
     }
 
@@ -127,7 +120,6 @@ class RoamService : Service() {
 
     override fun onDestroy() {
         running.value = false
-        keepAwake(false)
         scope.cancel()
         super.onDestroy()
     }
@@ -153,13 +145,24 @@ class RoamService : Service() {
         /** Safe to call at any time. */
         fun sync(context: Context, wanted: Boolean) {
             val intent = Intent(context, RoamService::class.java)
-            if (!wanted) { context.stopService(intent); return }
-            if (!mayUseRadio(context)) return
+            if (!wanted) {
+                context.stopService(intent)
+                Notifications.notListening(context, false)
+                return
+            }
+            val inFront = (context.applicationContext as RoamApp).inFront.value
+            if (!mayUseRadio(context)) {
+                if (!inFront) Notifications.notListening(context, true)
+                return
+            }
             try {
                 // Not startForegroundService: that one crashes the app if Android then refuses the promotion.
                 context.startService(intent)
             } catch (e: IllegalStateException) {
                 Log.w("ROAM", "Service can't start from the background", e)
+                // Before Android 12 this way is always allowed, and so is the promotion that has to follow.
+                if (Build.VERSION.SDK_INT < 31) context.startForegroundService(intent)
+                else if (!running.value && !inFront) Notifications.notListening(context, true)
             } catch (e: SecurityException) {
                 Log.w("ROAM", "Service refused", e)
             }
@@ -179,7 +182,11 @@ class RoamService : Service() {
                 LinkState.NEEDS_PERMISSION -> "ROAM isn't allowed to use Bluetooth"
                 LinkState.NO_RADIO -> "No radio connected"
             }
-            if (sos != null) return (if (sos.timesSent == 0) "Your SOS hasn't gone out yet" else "Your SOS is on") to link
+            if (sos != null) return when {
+                sos.timesSent == 0 -> "Your SOS hasn't gone out yet"
+                sos.problem != null -> "Your SOS needs attention"
+                else -> "Your SOS is on"
+            } to (sos.problem ?: link)
             val battery = radio.battery?.takeIf { radio.state == LinkState.READY }?.let { "Battery $it%" }
             return link to listOfNotNull(radio.deviceName, battery).joinToString(", ")
         }

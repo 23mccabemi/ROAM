@@ -15,6 +15,6 @@ tap '^Settings$' && { sleep 1; shot settings; tap '^Offline maps' && { sleep 3; 
 adb shell cmd connectivity airplane-mode enable; sleep 3; restart; sleep 4; shot airplane-map
 adb shell cmd connectivity airplane-mode disable; sleep 5
 # An SOS with no radio has to start, wait loudly and survive a restart.
-tap '^SOS$' && { shot sos; tap 'Send without holding' && { sleep 1; shot sos-confirm; tap '^Send( SOS)?$'; sleep 2; shot sos-on; restart; shot sos-after-restart; adb shell dumpsys notification --noredact | grep -A3 'pkg=com.michael.roam' | grep -iE 'android.title|channel' > smoke/notifications.txt; tap "I.m safe" ; sleep 1; shot sos-safe; }; }
+tap '^SOS$' && { shot sos; tap 'Send without holding' && { sleep 1; shot sos-confirm; tap '^Send( SOS)?$'; sleep 2; shot sos-on; restart; shot sos-after-restart; tap '^Open$'; sleep 1; adb shell dumpsys notification --noredact | grep -A3 'pkg=com.michael.roam' | grep -iE 'android.title|channel' > smoke/notifications.txt; tap "^I.m safe$"; sleep 1; tap "^I.m safe$"; sleep 1; shot sos-safe; }; }
 adb shell am start -n com.michael.roam.debug/com.michael.roam.MainActivity --es open radio; sleep 3; shot open-radio
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; shot landscape; adb shell settings put system user_rotation 0; sleep 2

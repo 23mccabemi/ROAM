@@ -119,6 +119,19 @@ internal object Wire {
         return raw
     }
 
+    /** Compares two ChannelSettings by meaning: field order and written-out defaults don't matter. */
+    fun sameButPrecision(a: ByteArray, b: ByteArray): Boolean {
+        fun flat(raw: ByteArray, under: Int = 0): Map<Int, List<Any>> = buildMap {
+            for (f in ProtoIn(raw).fields) when {
+                under == 0 && f.number == 7 -> putAll(flat(f.bytes, 1_000_000))
+                under != 0 && f.number == 1 -> Unit
+                f.value != 0L || f.bytes.isNotEmpty() -> put(under + f.number, listOf(f.type, f.value, f.bytes.toList()))
+                else -> remove(under + f.number)
+            }
+        }
+        return try { flat(a) == flat(b) } catch (e: BadProto) { false }
+    }
+
     fun loraPatched(raw: ByteArray, region: Int): ByteArray =
         patch(patch(raw, 7) { int(7, region) }, 9) { bool(9, true) }
 
@@ -191,7 +204,9 @@ internal object Wire {
 
     fun readLora(raw: ByteArray): LoraInfo {
         val m = ProtoIn(raw)
-        return LoraInfo(m.bool(1), m.int(2), m.int(7), m.int(8), m.int(11))
+        // A frequency set by hand (field 14) beats the preset, and LoraInfo can't carry it. It counts as custom, so it's never overwritten.
+        val byHand = (m.floatOrNull(14) ?: 0f) != 0f
+        return LoraInfo(m.bool(1) && !byHand, m.int(2), m.int(7), m.int(8), m.int(11))
     }
 
     /** 0 is success. An empty payload means that too. */

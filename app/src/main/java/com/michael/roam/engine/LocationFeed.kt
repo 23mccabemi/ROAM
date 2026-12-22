@@ -42,6 +42,7 @@ class LocationFeed(private val context: Context) : LocationSource {
     private var inService = false
     private var pace = LocationPace.NORMAL
     private var urgent = false
+    private var sharing = true
     private var compass = false
 
     /** What the system was last asked for. Null when nothing is running. */
@@ -53,8 +54,9 @@ class LocationFeed(private val context: Context) : LocationSource {
         apply()
     }
 
-    override fun setPace(pace: LocationPace, urgent: Boolean) = onMain {
+    override fun setPace(pace: LocationPace, urgent: Boolean, sharing: Boolean) = onMain {
         this.pace = pace
+        this.sharing = sharing
         this.urgent = urgent
         apply()
     }
@@ -78,7 +80,7 @@ class LocationFeed(private val context: Context) : LocationSource {
 
     private fun apply() {
         main.removeCallbacks(check)
-        if (locations == null || !(inFront || inService)) return stop()
+        if (locations == null || !(inFront || (inService && (sharing || urgent)))) return stop()
         main.postDelayed(check, 5 * SECOND)
         if (!allowed()) { stop(); updateProblem(); return }
         val providers = buildList {

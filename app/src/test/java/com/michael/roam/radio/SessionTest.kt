@@ -17,7 +17,7 @@ class SessionTest {
 
     private inner class Rig(val test: TestScope) {
         val now = { test.testScheduler.currentTime }
-        val radio = FakeRadio(now)
+        var radio = FakeRadio(now)
         val session = Session(test.backgroundScope, now, { wall0 + now() })
         val events = ArrayList<RadioEvent>()
         var links = 0
@@ -351,6 +351,109 @@ class SessionTest {
         until(50) { events.any { it is RadioEvent.Packet } }
     }
 
+    // Which key a packet may use
+
+    private fun Rig.groupText(s: String, lane: Lane = Lane.NORMAL, port: Int = Port.TEXT) =
+        session.send(OutPacket(port, s.encodeToByteArray(), wantAck = true, lane = lane, channelKey = psk.copyOf()))
+
+    @Test fun `group messages never reach another radio's public channel`() = check {
+        start()
+        assertTrue(session.writeChannel(Codec.crewChannel(psk)))
+        radio.hideStatus = true
+        val ids = (1..3).map { groupText("secret $it") }
+        groupText("SOS", Lane.SOS, Port.ALERT)
+        groupText("place", Lane.BACKGROUND, Port.POSITION)
+        until { radio.aired.isNotEmpty() }
+        away = true
+        radio.drop()
+        until { session.status.value.state == LinkState.LOST }
+        // What choosing a different radio does.
+        val old = radio
+        radio = FakeRadio(now).also { it.node = 0x55667788 }
+        session.forgetRadio()
+        away = false
+        ready()
+        session.send(OutPacket(Port.WAYPOINT, byteArrayOf(1)))
+        delay(120_000)
+        assertEquals(listOf(Port.WAYPOINT), radio.aired.map { it.port })
+        // They go out once this radio has the group's channel. The old position doesn't.
+        assertTrue(session.writeChannel(Codec.crewChannel(psk)))
+        until { ids.all { "sending" in about(it) } }
+        delay(60_000)
+        assertTrue(radio.aired.drop(1).all { it.key.contentEquals(psk) } && old.aired.all { it.key.contentEquals(psk) })
+        assertTrue(radio.aired.none { it.port == Port.POSITION })
+        assertTrue(radio.aired.any { it.port == Port.ALERT })
+    }
+
+    @Test fun `group messages wait when the radio was reset while away`() = check {
+        start()
+        assertTrue(session.writeChannel(Codec.crewChannel(psk)))
+        away = true
+        radio.drop()
+        groupText("secret")
+        val before = FakeRadio(now)
+        radio.channels[0] = before.channels[0]
+        delay(5_000)
+        away = false
+        ready()
+        delay(60_000)
+        assertTrue(radio.heard.isEmpty())
+        // The rest of the queue isn't held up by it.
+        text("open")
+        until { aired() == listOf("open") }
+    }
+
+    @Test fun `nothing slips out while the channel is being changed back`() {
+        for (head in 0L..60L step 3) check {
+            start()
+            val public = session.channels.value[0]
+            assertTrue(session.writeChannel(Codec.crewChannel(psk)))
+            repeat(8) { n -> groupText("t$n"); session.send(OutPacket(Port.PRIVATE, byteArrayOf(1), channelKey = psk)); groupText("w", port = Port.WAYPOINT) }
+            delay(4_580 + head)
+            assertTrue(session.writeChannel(public))
+            delay(60_000)
+            assertTrue(radio.heard.isNotEmpty())
+            assertTrue("$head", radio.heard.all { it.key.contentEquals(psk) })
+        }
+    }
+
+    @Test fun `a refused or unanswered channel change doesn't block the group for good`() = check {
+        start()
+        assertTrue(session.writeChannel(Codec.crewChannel(psk)))
+        val other = Codec.crewChannel(ByteArray(32) { 9 })
+        radio.refuseChannel = true
+        assertFalse(session.writeChannel(other))
+        groupText("a")
+        until(5) { aired() == listOf("a") }
+        radio.ignoreAdmin = true
+        assertFalse(session.writeChannel(other))
+        groupText("b")
+        delay(20_000)
+        assertEquals(listOf("a"), aired())
+        radio.ignoreAdmin = false
+        until(60) { aired() == listOf("a", "b") }
+    }
+
+    @Test fun `a packet called off while it waits its turn isn't written`() = check {
+        start()
+        delay(1_000)
+        // Asking for a setting keeps the radio busy for a few milliseconds.
+        test.backgroundScope.launch { session.setScreenSeconds(600) }
+        delay(2)
+        text("no")
+        delay(2)
+        session.clearQueue { it.port == Port.TEXT }
+        text("yes")
+        until { radio.heard.isNotEmpty() }
+        delay(5_000)
+        assertEquals(listOf("yes"), radio.heard.map { it.text })
+    }
+
+    @Test fun `packets compare by content`() {
+        assertEquals(OutPacket(1, byteArrayOf(1), channelKey = byteArrayOf(2)), OutPacket(1, byteArrayOf(1), channelKey = byteArrayOf(2)))
+        assertNotEquals(OutPacket(1, byteArrayOf(1), channelKey = byteArrayOf(2)), OutPacket(1, byteArrayOf(1)))
+    }
+
     // Receiving
 
     @Test fun `each packet is handed out once, even after a resync`() = check {
@@ -429,6 +532,44 @@ class SessionTest {
         until { links == 5 }
         ready()
         assertNull(session.status.value.note)
+    }
+
+    private val Rig.channelWrites get() = radio.admin.count { it.has(33) }
+
+    @Test fun `a channel that's already there isn't written again`() = check {
+        start()
+        val original = session.channels.value[0]
+        repeat(3) { assertTrue(session.writeChannel(original)) }
+        assertEquals(0, channelWrites)
+        repeat(3) { assertTrue(session.writeChannel(Codec.crewChannel(psk))) }
+        assertEquals(1, channelWrites)
+        // A setting the app doesn't show still matters: this one would copy messages to the internet.
+        radio.channels[0] = Wire.readSettings(0, 1, patch(radio.channels[0].settingsRaw!!, 5) { bool(5, true) })
+        repeat(2) { assertTrue(session.writeChannel(Codec.crewChannel(psk))) }
+        assertEquals(2, channelWrites)
+        assertFalse(ProtoIn(radio.channels[0].settingsRaw!!).bool(5))
+    }
+
+    @Test fun `a backup the radio changes a little isn't rewritten forever`() = check {
+        radio.blurs = true
+        start()
+        val backup = ChannelInfo(0, 1, "", byteArrayOf(1), 32)
+        repeat(4) {
+            assertTrue(session.writeChannel(backup))
+            radio.drop()
+            delay(100)
+            ready()
+        }
+        assertEquals(1, channelWrites)
+        assertEquals(15, radio.channels[0].positionPrecision)
+    }
+
+    @Test fun `an unreadable setting doesn't end the connection`() = check {
+        radio.config[ConfigPart.LORA] = byteArrayOf(8)
+        start()
+        assertNull(session.lora.value)
+        assertFalse(session.setRegion(1))
+        assertEquals(1, links)
     }
 
     @Test fun `a radio that ignores the channel is not believed`() = check {

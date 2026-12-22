@@ -146,6 +146,7 @@ fun MySosScreen(api: RoamApi, onBack: () -> Unit, onEnded: () -> Unit) {
             report.headline, style = MaterialTheme.typography.displaySmall, color = c.sos,
             modifier = Modifier.padding(horizontal = Gutter).semantics { liveRegion = LiveRegionMode.Polite },
         )
+        sos.problem?.let { Body(it, Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(20.dp))
         report.steps.forEach { step ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Gutter, vertical = 8.dp).semantics(mergeDescendants = true) {}) {

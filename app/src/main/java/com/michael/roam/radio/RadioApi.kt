@@ -9,6 +9,8 @@ interface Radio {
     /** Everything except crewChannelActive, which the engine works out from [channels]. */
     val status: StateFlow<RadioStatus>
     val found: StateFlow<List<FoundRadio>>
+    /** True while searching. A search ends by itself; [found] keeps its results. */
+    val scanning: StateFlow<Boolean>
     /** The radio's 8 channels, once read. */
     val channels: StateFlow<List<ChannelInfo>>
     val lora: StateFlow<LoraInfo?>
@@ -31,7 +33,7 @@ interface Radio {
     /** Drops matching packets the radio hasn't taken yet, including ones due for another try. No event follows for those. */
     fun clearQueue(match: (OutPacket) -> Boolean = { true })
 
-    /** Writes a channel and reads it back. True when the radio really has it. */
+    /** Makes sure the radio has this channel, by reading it back. Writes nothing when it's already there. */
     suspend fun writeChannel(channel: ChannelInfo): Boolean
     /** Changes only the region (and turns transmit on). Everything else in the config is kept. */
     suspend fun setRegion(code: Int): Boolean
@@ -62,7 +64,18 @@ data class OutPacket(
     val replyId: Long? = null,
     val emoji: Boolean = false,
     val wantResponse: Boolean = false,
-)
+    /**
+     * The key this may be sent under. It waits until the radio's channel 0 has exactly this key, so nothing meant for the
+     * group goes out on a public channel after a radio swap or reset. Needed on everything the channel key protects:
+     * all broadcasts, and positions sent to one person. Null sends under whatever key the radio has.
+     */
+    val channelKey: ByteArray? = null,
+) {
+    override fun equals(other: Any?) = other is OutPacket && port == other.port && payload.contentEquals(other.payload) && to == other.to &&
+        wantAck == other.wantAck && hopLimit == other.hopLimit && lane == other.lane && replyId == other.replyId && emoji == other.emoji &&
+        wantResponse == other.wantResponse && channelKey.contentEquals(other.channelKey)
+    override fun hashCode() = (port * 31 + payload.contentHashCode()) * 31 + to.hashCode()
+}
 
 object Port {
     const val TEXT = 1

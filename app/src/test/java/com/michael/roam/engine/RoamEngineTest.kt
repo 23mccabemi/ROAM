@@ -163,7 +163,7 @@ class RoamEngineTest {
         ana.restart(); time.advance(2 * HOUR)
         assertEquals(0, ana.radio.sent.size)
         ana.radio.up(); time.settle()
-        assertEquals("SOS Ana no location yet \u0007", String(ana.radio.sent(Port.ALERT).single().payload))
+        assertTrue(String(ana.radio.sent(Port.ALERT).single().payload).startsWith("SOS Ana no location yet #"))
         assertNull(ana.alerts.stuck)
         ana.radio.emit(RadioEvent.Relayed(ana.radio.sent.first { it.second.port == Port.ALERT }.first)); time.settle()
         assertTrue(ana.engine.mySos.value!!.relayed)
@@ -180,7 +180,8 @@ class RoamEngineTest {
         assertEquals(before, ana.engine.members.value)
         assertEquals(0, ana.texts().size)
         ana.receive(0x98, Port.TEXT, "hi, stranger".toByteArray(), to = ana.radio.node, pki = true)
-        assertEquals("Neighbour", ana.engine.threads.value.last().title)
+        assertEquals("strangers can't write to us", listOf("Ridge"), ana.engine.threads.value.map { it.title })
+        assertEquals(0, ana.alerts.buzzed.size)
         ana.receive(0x98, Port.ALERT, "SOS X no location yet".toByteArray(), to = ana.radio.node, pki = true)
         assertEquals(0, ana.engine.crewSos.value.size)
         assertEquals(before, ana.engine.members.value)
@@ -357,5 +358,216 @@ class RoamEngineTest {
         assertTrue("after a restart too", ana.host.sos)
         ana.engine.endSos(); time.settle()
         assertFalse(ana.host.sos)
+    }
+
+    @Test fun `everything for the group carries its key`() {
+        crew(); clear()
+        ana.at(34.0, -77.0)
+        ana.engine.send(GROUP, "hi"); ana.engine.setStatus("busy"); ana.engine.askEveryone()
+        ana.engine.addPlace(PlaceKind.CAMP, "", GeoPoint(34.0, -77.0), 1); time.settle()
+        ana.engine.removePlace(ana.engine.places.value.single().id)
+        ana.engine.react(bo.texts().first().let { ana.texts().first() }, "👍")
+        ana.engine.startSos(); time.advance(5 * SECOND)
+        bo.engine.respondToSos(ana.radio.node); time.settle()
+        ana.engine.endSos(); time.advance(5 * SECOND)
+        val key = ana.radio.channels.value[0].psk
+        val all = (ana.radio.sent + bo.radio.sent).map { it.second }
+        assertTrue(all.map { it.port }.toSet().containsAll(listOf(Port.TEXT, Port.POSITION, Port.WAYPOINT, Port.ALERT, Port.PRIVATE)))
+        for (p in all) assertTrue("${p.port}", p.to == BROADCAST && p.channelKey.contentEquals(key))
+        ana.engine.send(bo.radio.node, "psst"); time.settle()
+        assertNull("the recipient's own key protects this", ana.radio.sent.last().second.channelKey)
+    }
+
+    @Test fun `a radio on another channel gets nothing, and everything goes out later`() {
+        crew()
+        ana.radio.down(); time.settle(); clear()
+        ana.engine.send(GROUP, "secret"); ana.engine.startSos(); ana.at(34.0, -77.0)
+        val group = ana.radio.channels.value
+        ana.radio.channels.value = listOf(ana.radio.oldChannel)
+        ana.radio.up(); time.advance(5 * MINUTE)
+        assertEquals(emptyList<Any>(), ana.radio.sent)
+        assertTrue(ana.engine.mySos.value!!.problem!!.contains("channel"))
+        ana.radio.channels.value = group; time.advance(MINUTE)
+        assertEquals(1, ana.radio.sent(Port.TEXT).size)
+        assertTrue(ana.engine.mySos.value!!.timesSent > 0)
+        assertNull(ana.engine.mySos.value!!.problem)
+    }
+
+    @Test fun `only the group's key or a member's own proves who sent it`() {
+        crew()
+        ana.engine.startSos(); time.settle()
+        val before = ana.engine.members.value
+        val bosNode = bo.radio.node
+        fun forge(port: Int, payload: ByteArray) {
+            ana.receive(bosNode, port, payload, to = ana.radio.node, channel = 1)
+            ana.receive(0x66, port, payload, to = ana.radio.node, pki = true)
+            ana.receive(bosNode, port, payload, channel = 1)
+        }
+        forge(Port.ALERT, AlertText.sos("Bo", null, 1).toByteArray())
+        forge(Port.PRIVATE, RoamPacket.SosSeen(ana.radio.node, true).encode())
+        forge(Port.PRIVATE, RoamPacket.Profile(9, 1, 1, "Evil", "").encode())
+        forge(Port.POSITION, Codec.position(Fix(GeoPoint(1.0, 1.0), time.ms)))
+        forge(Port.TEXT, "hi".toByteArray())
+        assertEquals(0, ana.engine.crewSos.value.size)
+        assertEquals(emptyList<String>(), ana.engine.mySos.value!!.coming)
+        assertEquals(before, ana.engine.members.value)
+        assertEquals(0, ana.alerts.buzzed.size)
+        ana.receive(bosNode, Port.PRIVATE, RoamPacket.SosSeen(ana.radio.node, true).encode(), to = ana.radio.node, pki = true)
+        assertEquals(listOf("Bo"), ana.engine.mySos.value!!.coming)
+        // A false "safe" mustn't end a real SOS.
+        bo.engine.startSos(); time.settle()
+        forge(Port.ALERT, AlertText.safe("Bo").toByteArray())
+        assertEquals(1, ana.engine.crewSos.value.size)
+    }
+
+    @Test fun `an sos counts as sent only when the radio took it`() {
+        crew()
+        ana.radio.refusal = "This radio's transmitter is turned off."
+        ana.engine.startSos(); time.advance(2 * MINUTE)
+        val sos = ana.engine.mySos.value!!
+        assertEquals(0, sos.timesSent); assertNull(sos.lastSentMs)
+        assertEquals("This radio's transmitter is turned off.", sos.problem)
+        assertEquals(sos.problem, ana.alerts.stuck)
+        assertTrue("keeps trying, calmly", ana.radio.sent(Port.ALERT).size in 6..9)
+        ana.radio.refusal = null; time.advance(20 * SECOND)
+        assertEquals(1, ana.engine.mySos.value!!.timesSent)
+        assertNull(ana.engine.mySos.value!!.problem); assertNull(ana.alerts.stuck)
+    }
+
+    @Test fun `an sos waits for a region and says so`() {
+        crew()
+        val lora = ana.radio.lora.value!!
+        ana.radio.lora.value = lora.copy(region = 0); time.settle(); clear()
+        ana.engine.startSos(); time.advance(MINUTE)
+        assertEquals(0, ana.radio.sent(Port.ALERT).size)
+        assertTrue(ana.engine.mySos.value!!.problem!!.contains("region"))
+        ana.radio.lora.value = lora; time.settle()
+        assertEquals(1, ana.engine.mySos.value!!.timesSent)
+    }
+
+    @Test fun `an unconfirmed sos isn't left behind when I'm safe`() {
+        crew()
+        ana.radio.silent = true
+        ana.engine.startSos(); time.settle()
+        assertEquals(0, ana.engine.mySos.value!!.timesSent)
+        ana.radio.down(); time.settle()
+        ana.radio.cleared.clear()
+        ana.engine.endSos(); time.settle()
+        val alert = OutPacket(Port.ALERT, ByteArray(0), lane = Lane.SOS)
+        assertTrue("dropped before safe", ana.radio.cleared.any { it(alert) })
+        assertTrue(ana.host.awake)
+        clear(); ana.radio.silent = false; ana.radio.up(); time.advance(5 * MINUTE)
+        val said = ana.radio.sent(Port.ALERT).map { String(it.payload) }
+        assertEquals("it may have been heard, so they're told", List(5) { "SAFE Ana" }, said)
+        assertFalse(ana.host.awake)
+    }
+
+    @Test fun `a late confirmation of an old sos doesn't count for a new one`() {
+        crew()
+        ana.radio.silent = true
+        ana.engine.startSos(); time.settle()
+        val old = ana.radio.sent.last { it.second.port == Port.ALERT }.first
+        ana.engine.endSos(); ana.engine.startSos(); time.settle()
+        ana.radio.emit(RadioEvent.Sending(old)); ana.radio.emit(RadioEvent.Relayed(old)); time.settle()
+        assertEquals(0, ana.engine.mySos.value!!.timesSent)
+        assertFalse(ana.engine.mySos.value!!.relayed)
+    }
+
+    @Test fun `it says when my sos stops repeating`() {
+        crew()
+        ana.engine.startSos(); time.advance(59 * MINUTE)
+        assertFalse(ana.alerts.stopped)
+        time.advance(5 * MINUTE)
+        assertTrue(ana.alerts.stopped)
+        assertTrue(ana.engine.mySos.value!!.problem!!.contains("stopped"))
+        assertFalse(ana.host.awake)
+        val sent = ana.radio.sent(Port.ALERT).size
+        time.advance(10 * MINUTE)
+        assertEquals(sent, ana.radio.sent(Port.ALERT).size)
+        ana.engine.endSos(); time.settle()
+        assertFalse(ana.alerts.stopped)
+    }
+
+    @Test fun `closing an sos never hides the next one`() {
+        crew()
+        bo.engine.startSos(); time.settle()
+        ana.engine.closeSos(bo.radio.node); time.advance(5 * MINUTE)
+        assertEquals("repeats of it stay away", 0, ana.engine.crewSos.value.size)
+        // Bo is safe, but that never arrives.
+        ana.radio.down(); bo.engine.endSos(); time.advance(3 * MINUTE)
+        ana.radio.up(); bo.engine.startSos(); time.settle()
+        assertEquals(1, ana.engine.crewSos.value.size)
+        assertTrue(ana.alerts.alarm)
+    }
+
+    private fun invite(seed: Int, preset: Int) = Codec.invite("Two", ByteArray(32) { (it + seed).toByte() }, LoraInfo(true, preset, 1, 3, 0))
+
+    @Test fun `the first original comes back after any number of groups`() {
+        crew()
+        val first = LoraInfo(true, 0, 1, 3, 0)
+        ana.radio.down(); ana.engine.leaveCrew(); time.settle()
+        for (preset in listOf(3, 5)) {
+            assertTrue(ana.engine.joinCrew(invite(preset, preset))); time.settle()
+            ana.radio.up(); time.settle(); ana.engine.setUpRadio(); time.settle()
+            assertEquals(preset, ana.radio.lora.value?.preset)
+        }
+        ana.engine.leaveCrew(); time.settle()
+        assertEquals(ana.radio.oldChannel, ana.radio.channels.value.single())
+        assertEquals(first, ana.radio.lora.value)
+        assertEquals(emptyMap<String, SavedChannel>(), ana.store.saved.backups)
+    }
+
+    @Test fun `lora is kept even when the radio already had the group's key`() {
+        val two = Codec.readInvite(invite(1, 3))!!
+        ana.engine.joinCrew(invite(1, 3)); time.settle()
+        ana.radio.channels.value = listOf(Codec.crewChannel(two.psk))
+        ana.connect(); ana.engine.setUpRadio(); time.settle()
+        assertEquals(3, ana.radio.lora.value?.preset)
+        ana.engine.leaveCrew(); time.settle()
+        assertEquals(0, ana.radio.lora.value?.preset)
+    }
+
+    @Test fun `custom radio settings are left alone`() {
+        ana.engine.joinCrew(invite(1, 3)); time.settle()
+        val custom = LoraInfo(false, 0, 1, 3, 0)
+        ana.radio.lora.value = custom
+        ana.connect(); ana.engine.setUpRadio(); time.settle()
+        assertEquals(custom, ana.radio.lora.value)
+        assertEquals(ana.radio.oldChannel, ana.radio.channels.value.single())
+        assertEquals(0, ana.radio.loraWrites + ana.radio.channelWrites)
+        assertEquals(emptyMap<String, SavedChannel>(), ana.store.saved.backups)
+    }
+
+    @Test fun `putting things back doesn't write forever`() {
+        crew()
+        ana.radio.stubborn = true; ana.radio.channelWrites = 0
+        ana.engine.leaveCrew(); time.settle()
+        repeat(20) { ana.radio.down(); time.settle(); ana.radio.up(); time.settle() }
+        assertEquals(5, ana.radio.channelWrites)
+        assertEquals(emptyMap<String, SavedChannel>(), ana.store.saved.backups)
+        // Already right: nothing to write.
+        bo.radio.down(); bo.engine.leaveCrew(); time.settle()
+        bo.radio.channelWrites = 0
+        bo.radio.channels.value = listOf(bo.radio.oldChannel); bo.radio.up(); time.settle()
+        assertEquals(0, bo.radio.channelWrites)
+        assertEquals(emptyMap<String, SavedChannel>(), bo.store.saved.backups)
+    }
+
+    @Test fun `gps is needed only for sharing or my sos`() {
+        crew()
+        assertTrue(ana.location.needed)
+        ana.engine.setSharing(false); time.settle()
+        assertFalse(ana.location.needed)
+        ana.restart()
+        assertFalse(ana.location.needed)
+        ana.engine.startSos(); time.settle()
+        assertTrue(ana.location.needed)
+        ana.engine.endSos(); time.settle()
+        assertFalse(ana.location.needed)
+    }
+
+    @Test fun `the search is passed through`() {
+        ana.radio.scanning.value = true
+        assertTrue(ana.engine.scanning.value)
     }
 }

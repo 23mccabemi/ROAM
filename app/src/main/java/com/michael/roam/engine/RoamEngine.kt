@@ -34,6 +34,8 @@ class RoamEngine(
 ) : RoamApi {
 
     private class CrewKey(val key: ByteArray, val link: String?)
+    /** Handed to the radio, which hasn't said yet whether it took it. */
+    private class Attempt(val id: Long, val sinceMs: Long)
     private class Flight(val message: Long, val group: Boolean, var sinceMs: Long)
 
     // ---- State. Touched only on the engine's thread once it runs.
@@ -53,7 +55,8 @@ class RoamEngine(
 
     private val seenPackets = recent<Pair<NodeNum, Long>, Unit>(1000)
     private val flights = recent<Long, Flight>(500)
-    private val sosPackets = recent<Long, Unit>(200)
+    /** Every try of my running SOS, and whether the radio accepted it. */
+    private val sosPackets = recent<Long, Boolean>(200)
     private val safePackets = recent<Long, Unit>(20)
     private val profilePackets = recent<Long, Unit>(20)
     private val positionPackets = recent<Long, Unit>(50)
@@ -63,7 +66,11 @@ class RoamEngine(
     private val answers = AnswerLimiter()
     private val lowBattery = LowBattery()
     private var lastId = 0L
+    private var sosAttempt: Attempt? = null
     private var sosRetryAt = 0L
+    private var sosRefusal: String? = null
+    private var safeAttempt: Attempt? = null
+    private var safeRefusals = 0
     private var profileRetryAt = 0L
     private var positionRetryAt = 0L
     private var profileScheduled = false
@@ -105,6 +112,7 @@ class RoamEngine(
     override val crewSos: StateFlow<List<CrewSos>> = crewSosFlow
     override val request: StateFlow<LocationRequest?> = requestFlow
     override val found: StateFlow<List<FoundRadio>> = link.found
+    override val scanning: StateFlow<Boolean> = link.scanning
     override val samePerson: StateFlow<Pair<Member, Member>?> = samePersonFlow
     override val notices: SharedFlow<String> = noticeFlow.asSharedFlow()
 
@@ -122,8 +130,8 @@ class RoamEngine(
         }
         store.members().forEach { people[it.node] = it }
         store.places().forEach { placeMap[it.id] = it }
-        sosBook = SosBook(store.crewSos(), saved.closedSos)
-        location.setPace(saved.settings.pace, saved.mySos != null)
+        sosBook = SosBook(store.crewSos(), saved.closedSos, saved.sosCalls)
+        setPace()
         publishCrew(); publishMe(); publishMembers(); publishPlaces(); publishThreads()
         crewSosFlow.value = sosBook.list
         guardSos()
@@ -138,7 +146,7 @@ class RoamEngine(
         watch(link.events) { event(it) }
         watch(link.status) { publishRadio(); pump() }
         watch(link.channels) { publishRadio(); adoptLora(); pump() }
-        watch(link.lora) { publishRadio(); adoptLora() }
+        watch(link.lora) { publishRadio(); adoptLora(); pump() }
         watch(location.fix) { fix ->
             if (fix != null && fix.timeMs - (saved.lastFix?.timeMs ?: 0) >= MINUTE) update { it.copy(lastFix = fix) }
             publishMe()
@@ -186,6 +194,16 @@ class RoamEngine(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > max
     }
 
+    /**
+     * Hands a packet to the radio. What's meant for the group carries the group's key, and the radio lets it go only
+     * on a channel with that key: by the time it's sent, this may be another radio or another channel.
+     */
+    private fun air(p: OutPacket): Long = link.send(if (p.to == BROADCAST) p.copy(channelKey = checkNotNull(crewKey).key) else p)
+
+    private fun setPace() = location.setPace(saved.settings.pace, urgent = saved.mySos != null, sharing = saved.sharing)
+
+    private fun saveCalls() = update { it.copy(closedSos = sosBook.closed, sosCalls = sosBook.calls) }
+
     private fun ready() = link.status.value.state == LinkState.READY
 
     /** True only when the radio really has this crew's key on its primary channel. */
@@ -195,7 +213,10 @@ class RoamEngine(
     }
 
     /** Crew data may be transmitted right now. */
-    private fun onAir() = ready() && !settingUp && onCrewChannel()
+    private fun onAir() = ready() && !settingUp && onCrewChannel() && !regionMissing()
+
+    /** Without a region the radio isn't allowed to transmit at all. */
+    private fun regionMissing() = link.status.value.regionNeeded || link.lora.value?.region == 0
 
     private fun whyNotOnAir(): String = when {
         link.status.value.state == LinkState.NO_RADIO -> "No radio is connected."
@@ -203,6 +224,7 @@ class RoamEngine(
         link.status.value.state == LinkState.NEEDS_PERMISSION -> "ROAM isn't allowed to use Bluetooth."
         !ready() -> "The radio isn't in reach."
         settingUp -> "The radio is being set up."
+        regionMissing() -> "The radio needs a region before it can send."
         else -> "The radio isn't on the group's channel yet."
     }
 
@@ -294,6 +316,7 @@ class RoamEngine(
     override fun setSharing(on: Boolean) = post {
         update { it.copy(sharing = on) }
         publishMe()
+        setPace()
         precisionRetryAt = 0
         if (!on) {
             dropPositions()
@@ -306,7 +329,7 @@ class RoamEngine(
     override fun changeSettings(change: (Settings) -> Settings) = post {
         update { it.copy(settings = change(it.settings)) }
         settingsFlow.value = saved.settings
-        location.setPace(saved.settings.pace, saved.mySos != null)
+        setPace()
     }
 
     override fun permissionsChanged() = post {
@@ -357,13 +380,14 @@ class RoamEngine(
     private fun forgetCrew() {
         // Before any other channel is written: what was meant for this crew mustn't reach another.
         link.clearQueue()
+        safeAttempt = null
         crewKey = null
         people.clear(); chats.clear(); byId.clear(); placeMap.clear(); receipts.clear(); flights.clear()
         sosBook = SosBook()
         store.wipeCrewData()
         update {
             it.copy(
-                crew = null, readMarks = emptyMap(), mutes = emptySet(), safe = null, closedSos = emptyMap(), notSamePerson = emptySet(),
+                crew = null, readMarks = emptyMap(), mutes = emptySet(), safe = null, closedSos = emptyMap(), sosCalls = emptyMap(), notSamePerson = emptySet(),
                 hiddenPlaces = emptySet(), placeRemovals = emptyList(), profileSent = "", profileSentMs = 0, sentPoint = null, sentPointMs = 0,
             )
         }
@@ -396,19 +420,37 @@ class RoamEngine(
     }
 
     private suspend fun restoreRadio(address: String) {
-        val backup = saved.backups[address] ?: return
-        if (settingUp) return
+        if (settingUp || address !in saved.backups) return
+        fun change(f: (SavedChannel) -> SavedChannel?) = update { s ->
+            val next = s.backups[address]?.let(f)
+            s.copy(backups = if (next == null) s.backups - address else s.backups + (address to next))
+        }
         settingUp = true
         try {
-            val psk = vault.open(backup.sealedPsk)
-            if (psk == null) {
-                update { it.copy(backups = it.backups - address) }
-                return say("The radio's old channel couldn't be read back. Set one in the Meshtastic app.")
+            // Each part is written only if it differs, and forgotten once it's right.
+            var ok = true
+            saved.backups[address]?.takeIf { it.sealedPsk.isNotEmpty() }?.let { b ->
+                val psk = vault.open(b.sealedPsk)
+                if (psk == null) say("The radio's old channel couldn't be read back. Set one in the Meshtastic app.")
+                val old = psk?.let { ChannelInfo(0, b.role, b.name, it, b.positionPrecision, b.sealedRaw?.let(vault::open)) }
+                ok = old == null || link.channels.value.any { it == old } || link.writeChannel(old)
+                if (ok) change { it.copy(sealedPsk = "", sealedRaw = null) }
             }
-            val channel = ChannelInfo(0, backup.role, backup.name, psk, backup.positionPrecision, backup.sealedRaw?.let(vault::open))
-            val done = link.writeChannel(channel) && (backup.lora == null || link.writeLora(backup.lora))
-            if (done) update { it.copy(backups = it.backups - address) }
-            say(if (done) "Your radio is back on its old channel." else "Your radio's old channel isn't back yet. ROAM tries again when it next connects.")
+            saved.backups[address]?.lora?.let { old ->
+                val now = link.lora.value
+                val same = now != null && loraKey(now) == loraKey(old)
+                if (same || (ok && link.writeLora(old))) change { it.copy(lora = null) } else ok = false
+            }
+            if (ok) {
+                change { null }
+                return say("Your radio is back on its old channel and settings.")
+            }
+            // Losing the radio halfway isn't the radio refusing.
+            if (ready()) change { it.copy(tries = it.tries + 1) }
+            if ((saved.backups[address]?.tries ?: 0) >= 5) {
+                change { null }
+                say("ROAM couldn't put your radio's old settings back. Set them in the Meshtastic app.")
+            } else say("Your radio's old settings aren't back yet. ROAM tries again when it next connects.")
         } finally {
             settingUp = false
             publishRadio()
@@ -454,16 +496,18 @@ class RoamEngine(
             val had = link.lora.value
             val want = crew.lora
             val retune = want != null && had != null && loraKey(want) != loraKey(had)
-            if (!current.psk.contentEquals(key)) {
-                // A second crew on the same radio must not replace the backup of what was there before ROAM.
-                if (address !in saved.backups) {
-                    val backup = SavedChannel(
-                        current.role, current.name, vault.seal(current.psk), current.positionPrecision,
-                        current.settingsRaw?.let(vault::seal), had.takeIf { retune },
-                    )
-                    update { it.copy(backups = it.backups + (address to backup)) }
-                }
-            }
+            if (retune && had?.usePreset != true)
+                return@post say("This radio has custom radio settings that ROAM couldn't put back later, so nothing was changed. Match them to the group's in the Meshtastic app, or use another radio.")
+            // Taken once and kept through any number of groups: it's what was there before ROAM.
+            val old = saved.backups[address] ?: SavedChannel()
+            var backup = old
+            if (backup.sealedPsk.isEmpty() && !current.psk.contentEquals(key))
+                backup = backup.copy(
+                    role = current.role, name = current.name, sealedPsk = vault.seal(current.psk),
+                    positionPrecision = current.positionPrecision, sealedRaw = current.settingsRaw?.let(vault::seal),
+                )
+            if (retune && backup.lora == null) backup = backup.copy(lora = had)
+            if (backup != old) update { it.copy(backups = it.backups + (address to backup.copy(tries = 0))) }
             if (want != null && retune) {
                 say("Matching the group's radio settings. The radio may restart.")
                 if (!link.writeLora(want) || !waitForRadio()) return@post say("The radio didn't take the group's settings. Try again when it's connected.")
@@ -531,7 +575,7 @@ class RoamEngine(
             }
             is RadioEvent.Packet -> packet(e)
             is RadioEvent.NodeKnown -> nodeKnown(e)
-            is RadioEvent.Sending -> flights[e.id]?.let { it.sinceMs = now(); report(it.message, Delivery.SENDING) }
+            is RadioEvent.Sending -> accepted(e.id)
             is RadioEvent.Relayed -> relayed(e.id)
             is RadioEvent.Delivered -> flights[e.id]?.let { report(it.message, if (it.group) Delivery.RELAYED else Delivery.DELIVERED) }
             is RadioEvent.Failed -> failed(e)
@@ -539,18 +583,59 @@ class RoamEngine(
         }
     }
 
+    private fun accepted(id: Long) {
+        val now = now()
+        flights[id]?.let { flight ->
+            flight.sinceMs = now
+            report(flight.message, Delivery.SENDING)
+            byId[flight.message]?.let { if (it.packetId == 0L) save(it.copy(packetId = id, from = saved.node)) }
+        }
+        if (sosPackets[id] == false) {
+            sosPackets[id] = true
+            if (sosAttempt?.id == id) sosAttempt = null
+            sosRetryAt = 0
+            sosRefusal = null
+            update { it.copy(mySosFirstSentMs = it.mySosFirstSentMs ?: now) }
+            changeMySos { it.copy(lastSentMs = now, timesSent = it.timesSent + 1) }
+            stuck(null)
+        }
+        if (id in safePackets && safeAttempt?.id == id) {
+            safeAttempt = null
+            update { it.copy(safe = it.safe?.let { s -> s.copy(times = s.times + 1, nextMs = now + SosPlan.FAST_MS) }) }
+        }
+    }
+
     private fun relayed(id: Long) {
+        // Proof can come after the radio seemed not to answer.
+        if (sosPackets[id] == false) accepted(id)
         flights[id]?.let { report(it.message, Delivery.RELAYED) }
         if (id in sosPackets) changeMySos { it.copy(relayed = true) }
         if (id in safePackets) update { it.copy(safe = null) }
     }
 
     private fun failed(e: RadioEvent.Failed) {
-        flights[e.id]?.let { report(it.message, DeliveryRules.onFailed(it.group, e.heardNoRelay), e.reason) }
+        flights[e.id]?.let { flight ->
+            val m = byId[flight.message]
+            if (m != null && flight.group && !e.heardNoRelay && m.delivery == Delivery.WAITING && !onCrewChannel()) {
+                // Held back because the radio is on another channel. It waits for the right one.
+                flights.remove(e.id)
+                save(m.copy(packetId = 0))
+            } else report(flight.message, DeliveryRules.onFailed(flight.group, e.heardNoRelay), e.reason)
+        }
         if (e.heardNoRelay && e.id !in askPackets) return
         val now = now()
         when (e.id) {
-            in sosPackets -> sosRetryAt = now + 10 * SECOND
+            in sosPackets -> if (sosAttempt?.id == e.id) {
+                sosAttempt = null
+                sosRetryAt = now + 15 * SECOND
+                sosRefusal = e.reason
+                if (onAir()) stuck(e.reason)
+            }
+            in safePackets -> if (safeAttempt?.id == e.id) {
+                safeAttempt = null
+                safeRefusals++
+                update { it.copy(safe = it.safe?.copy(nextMs = now + SosPlan.FAST_MS)) }
+            }
             in profilePackets -> { update { it.copy(profileSent = "") }; profileRetryAt = now + MINUTE }
             in positionPackets -> { pacer.lastPoint = null; positionRetryAt = now + 30 * SECOND }
             in askPackets -> askPackets[e.id]?.let { say("Couldn't reach $it.") }
@@ -583,16 +668,14 @@ class RoamEngine(
         val toMe = p.to == saved.node
         if (!toMe && p.to != BROADCAST) return
         val fromCrew = p.channel == 0 && !p.pkiEncrypted && onCrewChannel()
-        val known = p.from in people
-        if (!fromCrew && !(toMe && (known || p.pkiEncrypted))) return
+        // Anyone can write any sender on a packet. The group's key or the sender's own is what proves who it's from.
+        if (!fromCrew && !(toMe && p.pkiEncrypted && p.from in people)) return
         if (p.id != 0L) {
             if ((p.from to p.id) in seenPackets) return
             seenPackets[p.from to p.id] = Unit
         }
         val at = messageTime(p.rxTimeMs, now())
-        if (fromCrew || known) heard(p, at)
-        // A stranger with our public key may write to us, and nothing else.
-        if (!fromCrew && !known && p.port != Port.TEXT) return
+        heard(p, at)
         when (p.port) {
             Port.TEXT -> text(p, at)
             Port.ALERT -> alert(p, at)
@@ -769,7 +852,7 @@ class RoamEngine(
         val m = byId[message.id] ?: return@post
         if (saved.name in m.reactions[emoji].orEmpty()) return@post
         if (m.packetId == 0L || !ready() || (m.thread == GROUP && !onAir())) return@post say("Reactions need the radio. ${whyNotOnAir()}")
-        link.send(OutPacket(Port.TEXT, emoji.toByteArray(), to = m.thread, wantAck = true, replyId = m.packetId, emoji = true))
+        air(OutPacket(Port.TEXT, emoji.toByteArray(), to = m.thread, wantAck = true, replyId = m.packetId, emoji = true))
         save(m.withReaction(emoji, saved.name))
     }
 
@@ -813,7 +896,7 @@ class RoamEngine(
                 }
                 MessageKind.SOS, MessageKind.SAFE -> continue
             }
-            val id = link.send(packet)
+            val id = air(packet)
             flights[id] = Flight(m.id, m.thread == GROUP, now())
             save(m.copy(packetId = id, from = saved.node))
         }
@@ -832,6 +915,7 @@ class RoamEngine(
         pumpMessages()
         sendProfileSoon()
         transmitPosition(Why.ROUTINE)
+        host.keepAwake((saved.mySos != null && saved.mySos?.problem != SOS_OVER) || saved.safe != null)
     }
 
     private fun tick() {
@@ -872,7 +956,7 @@ class RoamEngine(
         val fix = (if (why == Why.ROUTINE) location.fix.value else myFix()) ?: return false
         val now = now()
         if (why == Why.ROUTINE && (now < positionRetryAt || !pacer.due(fix, saved.settings.pace, now))) return false
-        val id = link.send(
+        val id = air(
             OutPacket(
                 Port.POSITION, Codec.position(fix), hopLimit = if (why == Why.SOS) SOS_HOPS else null,
                 lane = when (why) { Why.ROUTINE -> Lane.BACKGROUND; Why.ANSWER -> Lane.NORMAL; Why.SOS -> Lane.SOS },
@@ -916,7 +1000,7 @@ class RoamEngine(
         val changed = profileKey() != saved.profileSent
         profileAsked = false
         val packet = RoamPacket.Profile(saved.userId, saved.color, host.phoneBattery(), saved.name, saved.status)
-        profilePackets[link.send(OutPacket(Port.PRIVATE, packet.encode(), wantAck = changed))] = Unit
+        profilePackets[air(OutPacket(Port.PRIVATE, packet.encode(), wantAck = changed))] = Unit
         update { it.copy(profileSent = profileKey(), profileSentMs = now()) }
     }
 
@@ -933,7 +1017,7 @@ class RoamEngine(
         if (node != null && people[node]?.canMessagePrivately != true) return@post say("Your radio doesn't have ${nameOf(node)}'s key yet. Ask everyone instead.")
         askedAt[key] = now
         askedNode = node
-        val id = link.send(OutPacket(Port.PRIVATE, RoamPacket.AskLocation.encode(), to = node ?: BROADCAST, wantAck = node != null))
+        val id = air(OutPacket(Port.PRIVATE, RoamPacket.AskLocation.encode(), to = node ?: BROADCAST, wantAck = node != null))
         if (node != null) askPackets[id] = nameOf(node)
         requestFlow.value = LocationRequest(now, if (node == null) people.size else 1, emptySet())
     }
@@ -1011,7 +1095,7 @@ class RoamEngine(
 
     private fun pumpRemovals() {
         if (saved.placeRemovals.isEmpty() || !onAir()) return
-        saved.placeRemovals.forEach { link.send(waypointPacket(it, LONG_GONE_MS)) }
+        saved.placeRemovals.forEach { air(waypointPacket(it, LONG_GONE_MS)) }
         update { it.copy(placeRemovals = emptyList()) }
     }
 
@@ -1054,41 +1138,63 @@ class RoamEngine(
         val fix = myFix()
         val m = mine(GROUP, "I need help.", MessageKind.SOS).copy(point = fix?.point)
         val sos = MySos(now(), fix = fix)
-        update { it.copy(mySos = sos, mySosFirstSentMs = null, mySosMessage = m.id, safe = null) }
+        update { it.copy(mySos = sos, mySosFirstSentMs = null, mySosMessage = m.id, mySosTried = false, safe = null) }
+        // An "I'm safe" from the last one mustn't follow this one.
+        dropSosPackets()
+        safeAttempt = null
         mySosFlow.value = sos
         guardSos()
         sosRetryAt = 0
         precisionRetryAt = 0
         if (saved.crew != null) guarded { add(m) }
         pump()
-        location.setPace(saved.settings.pace, urgent = true)
+        setPace()
         if (saved.mySos?.timesSent == 0 && saved.radioWanted) link.reconnectNow()
     }
 
     private fun pumpSos() {
-        val sos = saved.mySos ?: return stuck(null)
+        val sos = saved.mySos ?: return
         val now = now()
-        val due = SosPlan.nextAt(sos, saved.mySosFirstSentMs, now) ?: return stuck(null)
-        if (!onAir()) return stuck(if (saved.crew == null) "You aren't in a group, so nobody can receive it." else whyNotOnAir())
-        stuck(null)
-        if (now < due && !(sosRetryAt in 1..now)) return
-        sosRetryAt = 0
+        val due = SosPlan.nextAt(sos, saved.mySosFirstSentMs, now) ?: return sosOver()
+        if (!onAir()) {
+            // Made again with the newest position once the radio is back.
+            if (sosAttempt != null) { dropSosPackets(); sosAttempt = null }
+            return stuck(if (saved.crew == null) "You aren't in a group, so nobody can receive it." else whyNotOnAir())
+        }
+        stuck(sosRefusal)
+        sosAttempt?.let {
+            if (now - it.sinceMs in 0..2 * MINUTE) return
+            dropSosPackets()
+            sosAttempt = null
+        }
+        val next = if (sosRetryAt > 0) sosRetryAt else due
+        if (now < next) return
         val fix = myFix()
-        val text = AlertText.sos(saved.name.ifEmpty { "Someone" }, fix?.point)
-        val id = link.send(OutPacket(Port.ALERT, text.toByteArray(), wantAck = true, hopLimit = SOS_HOPS, lane = Lane.SOS))
-        sosPackets[id] = Unit
+        val text = AlertText.sos(saved.name.ifEmpty { "Someone" }, fix?.point, AlertText.callOf(sos.startedMs))
+        val id = air(OutPacket(Port.ALERT, text.toByteArray(), wantAck = true, hopLimit = SOS_HOPS, lane = Lane.SOS))
+        sosAttempt = Attempt(id, now)
+        sosPackets[id] = false
         flights[id] = Flight(saved.mySosMessage, true, now)
-        update { it.copy(mySosFirstSentMs = it.mySosFirstSentMs ?: now) }
-        changeMySos { it.copy(lastSentMs = now, timesSent = it.timesSent + 1, fix = fix) }
-        byId[saved.mySosMessage]?.let { if (it.packetId == 0L) save(it.copy(packetId = id, from = saved.node)) }
+        update { it.copy(mySosTried = true) }
+        changeMySos { it.copy(fix = fix) }
         // The text can't say how old its coordinates are. This can.
         sosPositionOwed = fix != null && !transmitPosition(Why.SOS)
     }
 
+    private fun dropSosPackets() = link.clearQueue { it.lane == Lane.SOS && (it.port == Port.ALERT || it.port == Port.POSITION) }
+
     private fun stuck(reason: String?) {
+        if (saved.mySos != null && saved.mySos?.problem != reason) changeMySos { it.copy(problem = reason) }
         if (reason == stuckReason) return
         stuckReason = reason
         alerts.mySosStuck(reason)
+    }
+
+    private fun sosOver() {
+        if (saved.mySos?.problem == SOS_OVER) return
+        stuck(null)
+        changeMySos { it.copy(problem = SOS_OVER) }
+        alerts.mySosStopped(true)
     }
 
     private fun sosSeen(from: NodeNum, r: RoamPacket.SosSeen) {
@@ -1105,34 +1211,53 @@ class RoamEngine(
     override fun endSos() = post {
         val sos = saved.mySos ?: return@post
         val message = saved.mySosMessage
-        update { it.copy(mySos = null, mySosFirstSentMs = null, mySosMessage = 0) }
+        val tried = saved.mySosTried
+        update { it.copy(mySos = null, mySosFirstSentMs = null, mySosMessage = 0, mySosTried = false) }
         mySosFlow.value = null
+        // One that's still waiting would raise the alarm again after "I'm safe".
+        dropSosPackets()
+        sosAttempt = null
+        sosRefusal = null
+        sosPackets.clear()
+        sosPositionOwed = false
         guardSos()
         stuck(null)
-        sosPositionOwed = false
+        alerts.mySosStopped(false)
         precisionRetryAt = 0
         if (!saved.sharing) link.clearQueue { it.port == Port.POSITION }
         pumpPrecision()
-        location.setPace(saved.settings.pace, urgent = false)
-        if (sos.timesSent == 0) {
+        setPace()
+        if (sos.timesSent == 0 && !tried) {
             drop(message)
             return@post say("SOS cancelled. Nothing was sent.")
         }
         val m = add(mine(GROUP, "I'm safe.", MessageKind.SAFE))
         update { it.copy(safe = SafeOwed(m.id)) }
-        pumpSafe()
+        safeRefusals = 0
+        pump()
     }
 
     private fun pumpSafe() {
         val safe = saved.safe ?: return
         val now = now()
-        if (!onAir() || (now < safe.nextMs && safe.nextMs - now <= MINUTE)) return
-        if (safe.times >= 5) return update { it.copy(safe = null) }
-        val id = link.send(OutPacket(Port.ALERT, AlertText.safe(saved.name.ifEmpty { "Someone" }).toByteArray(), wantAck = true, hopLimit = SOS_HOPS, lane = Lane.SOS))
+        if (!onAir()) {
+            if (safeAttempt != null) { dropSosPackets(); safeAttempt = null }
+            return
+        }
+        safeAttempt?.let {
+            if (now - it.sinceMs in 0..2 * MINUTE) return
+            dropSosPackets()
+            safeAttempt = null
+        }
+        if (now < safe.nextMs && safe.nextMs - now <= MINUTE) return
+        if (safe.times >= 5 || safeRefusals >= 60) {
+            if (safe.times == 0) report(safe.message, Delivery.FAILED, "The radio wouldn't send this. Tell your group another way.")
+            return update { it.copy(safe = null) }
+        }
+        val id = air(OutPacket(Port.ALERT, AlertText.safe(saved.name.ifEmpty { "Someone" }).toByteArray(), wantAck = true, hopLimit = SOS_HOPS, lane = Lane.SOS))
+        safeAttempt = Attempt(id, now)
         safePackets[id] = Unit
         flights[id] = Flight(safe.message, true, now)
-        update { it.copy(safe = safe.copy(times = safe.times + 1, nextMs = now + SosPlan.FAST_MS)) }
-        byId[safe.message]?.let { if (it.packetId == 0L) save(it.copy(packetId = id, from = saved.node)) }
     }
 
     // ---- Other people's SOS
@@ -1143,7 +1268,7 @@ class RoamEngine(
                 val wasOpen = sosBook.safe(p.from, at) != null
                 store.deleteSos(p.from)
                 receipts.remove(p.from)
-                update { it.copy(closedSos = sosBook.closed) }
+                saveCalls()
                 publishSos()
                 // "Safe" is repeated until it's relayed. Say it once.
                 val said = chats[GROUP].orEmpty().any { it.kind == MessageKind.SAFE && it.from == p.from && at - it.timeMs < SosBook.SAME_MS }
@@ -1151,8 +1276,8 @@ class RoamEngine(
             }
             is AlertText.Sos -> {
                 val name = people[p.from]?.takeIf { it.userId != null }?.name ?: a.name ?: nameOf(p.from)
-                val result = sosBook.incoming(p.from, name, a.point, at, now())
-                update { it.copy(closedSos = sosBook.closed) }
+                val result = sosBook.incoming(p.from, name, a.point, at, now(), a.call)
+                saveCalls()
                 val sos = sosBook[p.from] ?: return
                 if (result == SosBook.Result.IGNORED) return
                 store.put(sos)
@@ -1187,15 +1312,15 @@ class RoamEngine(
 
     private fun sendReceipt(node: NodeNum, r: SeenReceipt) {
         if (!onAir()) return
-        link.send(OutPacket(Port.PRIVATE, RoamPacket.SosSeen(node, r.coming).encode(), wantAck = true, hopLimit = SOS_HOPS))
+        air(OutPacket(Port.PRIVATE, RoamPacket.SosSeen(node, r.coming).encode(), wantAck = true, hopLimit = SOS_HOPS))
         receipts[node] = r.copy(sent = r.sent + 1, lastMs = now())
     }
 
     override fun closeSos(node: NodeNum) = post {
-        sosBook.close(node, now()) ?: return@post
+        sosBook.close(node) ?: return@post
         store.deleteSos(node)
         receipts.remove(node)
-        update { it.copy(closedSos = sosBook.closed) }
+        saveCalls()
         publishSos()
     }
 
@@ -1204,6 +1329,7 @@ class RoamEngine(
         const val MAX_MESSAGES = 2000
         /** One second into 1970: "expired" even to a radio whose clock was never set. */
         const val LONG_GONE_MS = 1000L
+        const val SOS_OVER = "ROAM has stopped repeating your SOS. If you still need help, end it and start a new one."
         const val UNCONFIRMED = "The radio never confirmed this. It may have gone out."
         val LINK = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
         val ORDER = compareBy<Message>({ it.timeMs }, { it.id })

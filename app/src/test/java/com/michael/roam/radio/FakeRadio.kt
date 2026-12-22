@@ -4,7 +4,7 @@ import kotlinx.coroutines.delay
 
 /** Enough of the firmware to be awkward in the ways the firmware is: limits per port, dropped repeats, restarts. */
 class FakeRadio(private val now: () -> Long) {
-    class Sent(val at: Long, val id: Long, val to: Long, val port: Int, val payload: ByteArray, val hopLimit: Int, val priority: Int, val wantAck: Boolean, val replyId: Long) {
+    class Sent(val at: Long, val id: Long, val to: Long, val port: Int, val payload: ByteArray, val hopLimit: Int, val priority: Int, val wantAck: Boolean, val replyId: Long, val key: ByteArray) {
         val text get() = payload.decodeToString()
     }
 
@@ -32,6 +32,9 @@ class FakeRadio(private val now: () -> Long) {
     var clock = 0L
 
     var ignoreAdmin = false
+    /** Newer firmware rounds positions on public channels. */
+    var blurs = false
+    var refuseChannel = false
     var restartsOnLora = true
     /** Swallows the next packets, as a full Bluetooth buffer does. */
     var loseNext = 0
@@ -120,7 +123,7 @@ class FakeRadio(private val now: () -> Long) {
 
     private fun receive(m: ProtoIn) {
         val d = m.message(4)!!
-        val p = Sent(now(), m.fixed(6), m.fixed(2), d.int(1), d.bytes(2), m.int(9), m.int(11), m.bool(10), d.fixed(7))
+        val p = Sent(now(), m.fixed(6), m.fixed(2), d.int(1), d.bytes(2), m.int(9), m.int(11), m.bool(10), d.fixed(7), channels[0].psk)
         if (p.port == Port.ADMIN) return admin(p, d.bool(3))
         heard += p
         if (loseNext > 0) { loseNext--; return }
@@ -159,7 +162,13 @@ class FakeRadio(private val now: () -> Long) {
             a.has(3) -> reply(4, owner)
             a.has(5) -> (a.int(5) + 1).let { part -> reply(6, proto { bytes(part, config.getValue(part)) }) }
             a.has(32) -> { owner = a.bytes(32); restart(7_000) }
-            a.has(33) -> Wire.readChannel(a.message(33)!!).let { channels[it.index] = it }
+            a.has(33) -> {
+                if (refuseChannel) { answer(p.id, 33); return }
+                Wire.readChannel(a.message(33)!!).let {
+                    val blur = blurs && it.psk.size <= 1 && (it.positionPrecision ?: 0) > 15
+                    channels[it.index] = if (blur) Wire.readSettings(it.index, it.role, patch(it.settingsRaw!!, 7, 1) { int(1, 15) }) else it
+                }
+            }
             a.has(34) -> {
                 val f = a.message(34)!!.fields.single()
                 val first = f.number == ConfigPart.LORA && ProtoIn(config.getValue(ConfigPart.LORA)).int(7) == 0

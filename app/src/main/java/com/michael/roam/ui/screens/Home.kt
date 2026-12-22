@@ -292,6 +292,10 @@ private fun HomeNotice(api: RoamApi, me: Me, location: Ask, store: UiStore, open
     }
     val pair = same
     when {
+        !location.granted && context.hasOnlyRoughLocation() -> NoticeBar(
+            "ROAM only has your approximate location, which is too rough to find anyone. Choose Precise.",
+            if (location.blocked) "Open settings" else "Change", location.request,
+        )
         !location.granted -> NoticeBar(
             if (location.blocked) "Location is blocked for ROAM. Turn it on in system settings to see distances and send your position with an SOS."
             else "ROAM uses your location to show distances, share it with your group and send it with an SOS.",

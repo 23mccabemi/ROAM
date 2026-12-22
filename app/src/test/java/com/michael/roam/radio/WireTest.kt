@@ -299,4 +299,11 @@ private object V {
     const val setNoLora = "CiYSIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fOgIIIA"
     const val setTwo = "ChkSEAkJCQkJCQkJCQkJCQkJCQkaBUZpcnN0CioSIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fGgZTZWNvbmQSCggBEAQ4A0AFSAE"
     const val setPublic = "CgMSAQESBAgBOAE"
+
+    @Test fun `a frequency set by hand counts as custom settings`() {
+        // use_preset = true, then override_frequency = 915.5
+        val raw = byteArrayOf(0x08, 0x01, 0x75, 0x00, 0xE0.toByte(), 0x64, 0x44)
+        assertEquals(false, Wire.readLora(raw).usePreset)
+        assertEquals(true, Wire.readLora(byteArrayOf(0x08, 0x01)).usePreset)
+    }
 }

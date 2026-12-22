@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Map downloads and app updates. Nothing else uses the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -67,5 +68,13 @@
             android:foregroundServiceType="connectedDevice|location" />
 
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
+
+        <!-- Only the system can send these, and it reaches receivers that aren't exported. -->
+        <receiver android:name=".engine.BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

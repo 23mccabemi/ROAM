@@ -24,22 +24,24 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
-enum class Need(val permissions: List<String>, /** One granted is enough. */ val any: Boolean = false) {
+enum class Need(val permissions: List<String>, /** The ones that must be granted. */ val needed: List<String> = permissions) {
     RADIO(
         if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         // Before Android 12, finding Bluetooth devices counts as knowing where you are.
         else listOf(Manifest.permission.ACCESS_FINE_LOCATION),
     ),
-    LOCATION(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), any = true),
+    // Android makes apps ask for both, but only the precise one is any use for finding people.
+    LOCATION(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), needed = listOf(Manifest.permission.ACCESS_FINE_LOCATION)),
     NOTIFICATIONS(if (Build.VERSION.SDK_INT >= 33) listOf("android.permission.POST_NOTIFICATIONS") else emptyList()),
     CAMERA(listOf(Manifest.permission.CAMERA)),
 }
 
 fun Context.allowed(need: Need): Boolean {
-    if (need.permissions.isEmpty()) return true
-    val check = { p: String -> ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED }
-    return if (need.any) need.permissions.any(check) else need.permissions.all(check)
+    return need.needed.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 }
+
+fun Context.hasOnlyRoughLocation() = !allowed(Need.LOCATION) &&
+    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 fun Context.activity(): Activity? {
     var c: Context? = this

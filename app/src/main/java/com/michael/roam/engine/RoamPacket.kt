@@ -72,7 +72,7 @@ sealed interface RoamPacket {
 /** What an ALERT packet (port 11) says. Readable on any Meshtastic screen. */
 sealed interface AlertText {
     /** [other] is the whole text when it wasn't written by ROAM. It still counts as an SOS. */
-    data class Sos(val name: String?, val point: GeoPoint?, val other: String? = null) : AlertText
+    data class Sos(val name: String?, val point: GeoPoint?, val other: String? = null, /** Which call this is a repeat of. */ val call: Long? = null) : AlertText
     data class Safe(val name: String) : AlertText
 
     companion object {
@@ -81,22 +81,30 @@ sealed interface AlertText {
         private const val NO_LOCATION = "no location yet"
         private val withPoint = Regex("""^SOS (.*?) ?(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$""", RegexOption.DOT_MATCHES_ALL)
 
-        fun sos(name: String, point: GeoPoint?): String {
+        private val withCall = Regex(""" #([0-9a-f]{3})$""")
+
+        /** The same for every repeat of one call, and different for the next one. */
+        fun callOf(startedMs: Long): Long = startedMs / 1000 and 0xFFF
+
+        fun sos(name: String, point: GeoPoint?, call: Long): String {
             val where = point?.let { String.format(Locale.US, "%.6f,%.6f", it.lat, it.lon) } ?: NO_LOCATION
-            return "SOS $name $where $BELL"
+            return "SOS $name $where #${call.toString(16).padStart(3, '0')} $BELL"
         }
 
         fun safe(name: String) = "SAFE $name"
 
         fun parse(raw: String): AlertText {
-            val text = raw.replace(BELL, "").trim()
+            val whole = raw.replace(BELL, "").trim()
+            val tag = withCall.find(whole)?.takeIf { whole.startsWith("SOS ") }
+            val call = tag?.groupValues?.get(1)?.toLong(16)
+            val text = if (tag == null) whole else whole.substring(0, tag.range.first)
             if (text == "SAFE" || text.startsWith("SAFE ")) return Safe(cleanLine(text.drop(5), RoamPacket.MAX_NAME_BYTES))
             withPoint.find(text)?.let { m ->
                 val point = GeoPoint(m.groupValues[2].toDouble(), m.groupValues[3].toDouble())
-                return Sos(nameOf(m.groupValues[1]), point.takeIf { it.isSane() })
+                return Sos(nameOf(m.groupValues[1]), point.takeIf { it.isSane() }, call = call)
             }
-            if (text.startsWith("SOS ") && text.endsWith(NO_LOCATION)) return Sos(nameOf(text.removePrefix("SOS ").removeSuffix(NO_LOCATION)), null)
-            return Sos(null, null, clipUtf8(text, MAX_TEXT_BYTES).ifBlank { null })
+            if (text.startsWith("SOS ") && text.endsWith(NO_LOCATION)) return Sos(nameOf(text.removePrefix("SOS ").removeSuffix(NO_LOCATION)), null, call = call)
+            return Sos(null, null, clipUtf8(whole, MAX_TEXT_BYTES).ifBlank { null })
         }
 
         private fun nameOf(s: String) = cleanLine(s, RoamPacket.MAX_NAME_BYTES).ifEmpty { null }

@@ -30,7 +30,12 @@ class PairingFailed : LinkLost("Pairing didn't finish.")
 
 /** One GATT connection to one radio. Used once, then closed. Android allows a single operation at a time, so all go through [once]. */
 @SuppressLint("MissingPermission")
-class BleTransport(private val context: Context, private val device: BluetoothDevice) : Link {
+class BleTransport(
+    private val context: Context,
+    private val device: BluetoothDevice,
+    /** Called the moment the link comes or goes, on Android's thread, so the phone can be kept from dozing off again. */
+    private val onChange: () -> Unit,
+) : Link {
     @Volatile override var onNews: () -> Unit = {}
 
     private class Result(val status: Int, val bytes: ByteArray)
@@ -47,10 +52,15 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
     @Volatile private var mtuAsked = false
 
     /** Connects, pairs if needed, and gets ready to read and write. With [patient], waits for the radio to come into range. */
-    suspend fun open(patient: Boolean, timeoutMs: Long) {
+    suspend fun open(patient: Boolean, timeoutMs: Long, onWaiting: () -> Unit = {}) {
         pairedAtStart = guarded { device.bondState == BluetoothDevice.BOND_BONDED }
         gatt = guarded { device.connectGatt(context, patient, callback, BluetoothDevice.TRANSPORT_LE) }
             ?: throw LinkLost("Bluetooth couldn't start a connection.")
+        // From here on Android does the waiting.
+        if (patient) {
+            onWaiting()
+            if (connected.isCompleted) onChange()
+        }
         withTimeoutOrNull(timeoutMs) { connected.await() } ?: throw LinkLost("The radio is out of range or switched off.")
 
         // A refused MTU isn't fatal, only slower. Never answering would be, and the next step finds that out.
@@ -64,15 +74,18 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
         fromRadio = service.getCharacteristic(FROM_RADIO)
         val fromNum = service.getCharacteristic(FROM_NUM)
         if (toRadio == null || fromRadio == null || fromNum == null) throw LinkLost("This device didn't answer like a Meshtastic radio.")
-        subscribe(fromNum)
+        val switch = fromNum.getDescriptor(NOTIFY_SWITCH) ?: throw LinkLost("This device didn't answer like a Meshtastic radio.")
+        // Reading this is protected on every radio that wants pairing, so the code box appears here, where there's time to
+        // type. Some radios let the notification switch through unprotected. One without a code just answers.
+        allowed { it.readCharacteristic(fromNum) }
+        guarded { gatt?.setCharacteristicNotification(fromNum, true) }
+        allowed { writeSwitch(it, switch) }
     }
 
-    /** The first protected step, so this is where Android shows the pairing box. */
-    private suspend fun subscribe(fromNum: BluetoothGattCharacteristic) {
-        val switch = fromNum.getDescriptor(NOTIFY_SWITCH) ?: throw LinkLost("This device didn't answer like a Meshtastic radio.")
-        guarded { gatt?.setCharacteristicNotification(fromNum, true) }
+    /** Repeats a protected step until the radio allows it, pairing in between. */
+    private suspend fun allowed(start: (BluetoothGatt) -> Boolean) {
         repeat(3) {
-            val status = once(PAIRING_MS) { writeSwitch(it, switch) }?.status ?: end(LinkLost("The radio stopped answering."))
+            val status = once(if (pairedAtStart) 30_000 else PAIRING_MS, start)?.status ?: end(LinkLost("The radio stopped answering."))
             when {
                 status == BluetoothGatt.GATT_SUCCESS -> return
                 status !in REFUSED -> throw LinkLost("The radio refused the connection ($status).")
@@ -216,6 +229,7 @@ class BleTransport(private val context: Context, private val device: BluetoothDe
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) connected.complete(Unit)
             else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS)
                 die(if (pairedAtStart && status in KEY_MISMATCH) StalePairing() else LinkLost("The radio is out of range or switched off."))
+            onChange()
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {

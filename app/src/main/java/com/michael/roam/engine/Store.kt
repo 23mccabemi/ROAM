@@ -158,19 +158,19 @@ internal fun json(s: Saved) = obj(
     "crew" to s.crew?.let { obj("name" to it.name, "key" to it.sealedKey, "channel" to it.channelName, "lora" to it.lora?.let(::json), "mine" to it.mine, "link" to it.sealedLink) },
     "backups" to JSONObject().apply {
         s.backups.forEach { (address, c) ->
-            put(address, obj("role" to c.role, "name" to c.name, "psk" to c.sealedPsk, "precision" to c.positionPrecision, "raw" to c.sealedRaw, "lora" to c.lora?.let(::json)))
+            put(address, obj("role" to c.role, "name" to c.name, "psk" to c.sealedPsk, "precision" to c.positionPrecision, "raw" to c.sealedRaw, "lora" to c.lora?.let(::json), "tries" to c.tries))
         }
     },
     "marks" to json(s.readMarks), "mutes" to JSONArray(s.mutes),
     "mySos" to s.mySos?.let {
         obj(
             "started" to it.startedMs, "last" to it.lastSentMs, "times" to it.timesSent, "relayed" to it.relayed,
-            "seen" to JSONArray(it.seenBy), "coming" to JSONArray(it.coming), "fix" to it.fix?.let(::json),
+            "seen" to JSONArray(it.seenBy), "coming" to JSONArray(it.coming), "fix" to it.fix?.let(::json), "problem" to it.problem,
         )
     },
-    "mySosFirst" to s.mySosFirstSentMs, "mySosMessage" to s.mySosMessage,
+    "mySosFirst" to s.mySosFirstSentMs, "mySosMessage" to s.mySosMessage, "mySosTried" to s.mySosTried,
     "safe" to s.safe?.let { obj("message" to it.message, "times" to it.times, "next" to it.nextMs) },
-    "closedSos" to json(s.closedSos), "notSame" to JSONArray(s.notSamePerson.map { (a, b) -> JSONArray(listOf(a, b)) }),
+    "closedSos" to json(s.closedSos), "sosCalls" to json(s.sosCalls), "notSame" to JSONArray(s.notSamePerson.map { (a, b) -> JSONArray(listOf(a, b)) }),
     "hidden" to JSONArray(s.hiddenPlaces), "removals" to JSONArray(s.placeRemovals.map { json(it) }),
     "profileSent" to s.profileSent, "profileSentAt" to s.profileSentMs,
     "sentPoint" to s.sentPoint?.let(::json), "sentPointAt" to s.sentPointMs, "lastFix" to s.lastFix?.let(::json),
@@ -183,7 +183,7 @@ internal fun readSaved(o: JSONObject): Saved {
     o.optJSONObject("backups")?.let { all ->
         all.keys().forEach { address ->
             val c = all.getJSONObject(address)
-            backups[address] = SavedChannel(c.getInt("role"), c.optString("name"), c.getString("psk"), c.intOrNull("precision"), c.textOrNull("raw"), readLora(c.optJSONObject("lora")))
+            backups[address] = SavedChannel(c.getInt("role"), c.optString("name"), c.getString("psk"), c.intOrNull("precision"), c.textOrNull("raw"), readLora(c.optJSONObject("lora")), c.optInt("tries"))
         }
     }
     return Saved(
@@ -201,12 +201,12 @@ internal fun readSaved(o: JSONObject): Saved {
         mySos = o.optJSONObject("mySos")?.let {
             MySos(
                 it.getLong("started"), it.longOrNull("last"), it.optInt("times"), it.optBoolean("relayed"),
-                it.optJSONArray("seen").items { i -> getString(i) }, it.optJSONArray("coming").items { i -> getString(i) }, readFix(it.optJSONObject("fix")),
+                it.optJSONArray("seen").items { i -> getString(i) }, it.optJSONArray("coming").items { i -> getString(i) }, readFix(it.optJSONObject("fix")), it.textOrNull("problem"),
             )
         },
-        mySosFirstSentMs = o.longOrNull("mySosFirst"), mySosMessage = o.optLong("mySosMessage"),
+        mySosFirstSentMs = o.longOrNull("mySosFirst"), mySosMessage = o.optLong("mySosMessage"), mySosTried = o.optBoolean("mySosTried"),
         safe = o.optJSONObject("safe")?.let { SafeOwed(it.getLong("message"), it.optInt("times"), it.optLong("next")) },
-        closedSos = readLongs(o.optJSONObject("closedSos")),
+        closedSos = readLongs(o.optJSONObject("closedSos")), sosCalls = readLongs(o.optJSONObject("sosCalls")),
         notSamePerson = o.optJSONArray("notSame").items { getJSONArray(it).let { p -> p.getLong(0) to p.getLong(1) } }.toSet(),
         hiddenPlaces = o.optJSONArray("hidden").items { getLong(it) }.toSet(),
         placeRemovals = o.optJSONArray("removals").items { readPlace(getJSONObject(it)) },

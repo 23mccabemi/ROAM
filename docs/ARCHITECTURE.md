@@ -13,15 +13,19 @@ Native Android (Kotlin, Jetpack Compose), one module. ROAM works with nodes runn
 
 ## Decisions
 
-1. **The crew channel is the radio's primary channel, with a random 256-bit key and a blank name.** A blank name makes the firmware pick the same frequency as the public channel for the preset, so other people's nodes relay the crew's packets without being able to read them. No LoRa setting changes, so no restart. `position_precision` is always written as 32: with 0, the firmware removes the coordinates. The old channel is backed up first and put back when the crew is left.
+1. **The crew channel is the radio's primary channel, with a random 256-bit key and a blank name.** A blank name makes the firmware pick the same frequency as the public channel for the preset, so other people's nodes relay the crew's packets without being able to read them. Creating a crew changes no LoRa setting, so there's no restart; joining one changes them only if they differ from the invite's. What the radio had before ROAM is backed up once, kept through any number of crews, and put back when the crew is left. Each part is written only if it differs, and ROAM gives up after 5 refusals. A radio with custom LoRa settings (no preset) isn't changed at all, because ROAM couldn't put those back.
 2. **Invites are standard Meshtastic channel links.** `https://meshtastic.org/e/#<ChannelSet>`, so the official app can join too. The crew's name goes in a query parameter (`?crew=`) that other apps ignore.
 3. **Standard packet types wherever one exists.** Chat is TEXT, location is POSITION, places are WAYPOINT, SOS is ALERT. Stock apps and node screens understand them. PRIVATE (256) carries only what Meshtastic has no type for.
 4. **SOS never depends on PRIVATE.** Router nodes that hold the crew key drop unknown packet types.
 5. **What the app says about delivery is what the radio proved.** "Relayed" isn't "read". An SOS says "seen" only when a person's phone reported it.
 6. **Nothing is transmitted without a reason.** No ping on connect, no periodic profile broadcasts. Location goes out on movement, plus one keepalive every 15 minutes.
-7. **Location sharing off means off.** One function sends positions, and it checks the switch. The only exception is the user's own SOS.
+7. **Location sharing off means off.** One function sends positions, and it checks the switch. The only exception is the user's own SOS. The radio also repeats its last position by itself, so the crew channel's `position_precision` follows the switch: 32 when sharing or during the user's own SOS, otherwise 0, which makes the firmware remove the coordinates. Invites always carry 32. In the background, the GPS runs only while sharing or during that SOS.
 8. **The wire format is written by hand from field numbers.** Meshtastic's protobuf files are GPLv3 and ROAM is MIT, so they can't be bundled. `WireTest` holds byte vectors made with the official definitions.
 9. **Config writes patch raw bytes.** The firmware replaces a whole config message on write, so ROAM edits one field in the bytes it read and sends everything else back untouched.
+10. **Group packets carry the group's key.** The radio layer lets one go only when channel 0 has that key at the moment of writing, so nothing reaches a public channel after a radio swap or a reset. It waits instead.
+11. **The sender's number proves nothing.** Only packets on the crew channel, or encrypted with a known member's own key and addressed to this phone, are read. Private messages from anyone else are ignored.
+12. **An SOS counts as sent when the radio accepts it**, not when it's queued. If it's refused, or there's no region, radio or crew channel, the SOS says why. It repeats every 30 seconds until relayed or seen, then every 2 minutes for an hour, and says so when it stops.
+13. **The service comes back by itself** after a phone restart or an update, with the radio only. Android allows location once the app has been opened. If Android refuses the service, a quiet notification says ROAM isn't listening.
 
 ## ROAM packets (port 256)
 
@@ -33,7 +37,7 @@ Native Android (Kotlin, Jetpack Compose), one module. ROAM works with nodes runn
 | 2 Location request | none | When someone taps "Ask for location" |
 | 3 SOS seen | sosNode u32, flags u8 (1 = on my way) | When a person opens an SOS or says they're coming |
 
-SOS text (port 11): `SOS <name> <lat>,<lon> \u0007`, or `SOS <name> no location yet \u0007`. Safe: `SAFE <name>`.
+SOS text (port 11): `SOS <name> <lat>,<lon> #<call> \u0007`, or `SOS <name> no location yet #<call> \u0007`. Safe: `SAFE <name>`. `<call>` is three hex digits, the same for every repeat of one SOS and different for the next, so closing one never hides a new one. An alert without it still counts as an SOS.
 
 ## Limits worth remembering
 

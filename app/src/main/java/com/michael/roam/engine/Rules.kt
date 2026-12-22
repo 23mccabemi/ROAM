@@ -133,33 +133,38 @@ object SosPlan {
 
 // ---- Other people's SOS
 
-class SosBook(active: List<CrewSos> = emptyList(), closed: Map<NodeNum, Long> = emptyMap()) {
+class SosBook(active: List<CrewSos> = emptyList(), closed: Map<NodeNum, Long> = emptyMap(), calls: Map<NodeNum, Long> = emptyMap()) {
     enum class Result { RAISED, UPDATED, IGNORED }
 
     private val open = LinkedHashMap<NodeNum, CrewSos>().apply { active.forEach { put(it.node, it) } }
-    private val closedAt = HashMap(closed)
+    /** The number of the call that's open, when the sender gave one. */
+    private val openCall = HashMap(calls)
+    /** The last call that ended or was closed by hand. Only that one stays away: a new call always gets through. */
+    private val overCall = HashMap(closed)
     private val safeAt = HashMap<NodeNum, Long>()
     // An SOS text has no time for its position. The POSITION that follows does, even if it's older.
     private val undated = HashSet<NodeNum>()
 
     val list: List<CrewSos> get() = open.values.sortedByDescending { it.startedMs }
-    val closed: Map<NodeNum, Long> get() = closedAt.toMap()
+    val closed: Map<NodeNum, Long> get() = overCall.toMap()
+    val calls: Map<NodeNum, Long> get() = openCall.toMap()
     operator fun get(node: NodeNum) = open[node]
 
-    fun incoming(node: NodeNum, name: String, point: GeoPoint?, at: Long, now: Long): Result {
+    fun incoming(node: NodeNum, name: String, point: GeoPoint?, at: Long, now: Long, call: Long? = null): Result {
         // A resend can still be bouncing around the mesh when "safe" arrives.
-        safeAt[node]?.let { if (at <= it + 3 * SECOND) return Result.IGNORED }
-        closedAt[node]?.let {
-            if (now - it < SAME_MS) { closedAt[node] = now; return Result.IGNORED }
-            closedAt.remove(node)
-        }
+        if (call != null) { if (overCall[node] == call) return Result.IGNORED }
+        else safeAt[node]?.let { if (at <= it + 3 * SECOND) return Result.IGNORED }
         val old = open[node]
+        val known = openCall[node]
+        val same = old != null && if (call != null && known != null) call == known else at - old.lastHeardMs < SAME_MS
         val fix = point?.let { Fix(it, at) } ?: old?.fix
         if (point != null) undated += node
-        if (old != null && at - old.lastHeardMs < SAME_MS) {
+        if (call != null) openCall[node] = call
+        if (old != null && same) {
             open[node] = old.copy(name = name, lastHeardMs = max(old.lastHeardMs, at), fix = fix)
             return Result.UPDATED
         }
+        if (call == null) openCall.remove(node)
         open[node] = CrewSos(node, name, startedMs = at, lastHeardMs = at, fix = fix, silenced = now - at > SOS_ALARM_WITHIN_MS)
         return Result.RAISED
     }
@@ -175,12 +180,16 @@ class SosBook(active: List<CrewSos> = emptyList(), closed: Map<NodeNum, Long> = 
 
     fun safe(node: NodeNum, at: Long): CrewSos? {
         safeAt[node] = at
-        closedAt.remove(node)
-        return open.remove(node)
+        return end(node)
     }
 
-    /** Closed by hand. They may still be resending, and that mustn't raise it again. */
-    fun close(node: NodeNum, now: Long): CrewSos? = open.remove(node)?.also { closedAt[node] = now }
+    /** Closed by hand. They may still be repeating it, and that mustn't raise it again. */
+    fun close(node: NodeNum): CrewSos? = end(node)
+
+    private fun end(node: NodeNum): CrewSos? {
+        openCall.remove(node)?.let { overCall[node] = it }
+        return open.remove(node)
+    }
 
     fun change(node: NodeNum, change: (CrewSos) -> CrewSos) { open[node]?.let { open[node] = change(it) } }
 

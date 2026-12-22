@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Context
 import android.os.BatteryManager
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import com.michael.roam.engine.Clock
 import com.michael.roam.engine.Host
@@ -84,6 +86,22 @@ class RoamApp : Application() {
             combine(front, RoamService.isRunning) { f, s -> f to s }.collect { (f, s) -> location.setActive(f, s) }
         }
         val host = object : Host {
+            private var lock: PowerManager.WakeLock? = null
+            private var renewAt = 0L
+
+            override fun keepAwake(on: Boolean) {
+                val now = SystemClock.elapsedRealtime()
+                if (on && now >= renewAt) {
+                    val l = lock ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roam:sos")
+                        .apply { setReferenceCounted(false) }.also { lock = it }
+                    // Renewed while needed, so a crash can't leave it on for long.
+                    l.acquire(10 * 60_000L)
+                    renewAt = now + 60_000
+                } else if (!on && renewAt > 0) {
+                    lock?.let { if (it.isHeld) it.release() }
+                    renewAt = 0
+                }
+            }
             override fun inFront() = front.value
             override fun phoneBattery() = (getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)
                 ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }

@@ -111,14 +111,27 @@ class RulesTest {
         assertEquals(1, b.list.size)
     }
 
-    @Test fun `closed and ended calls stay down`() {
+    @Test fun `closed and ended calls stay down, new ones never do`() {
         val b = SosBook()
-        b.incoming(7, "Ana", null, t0, t0)
-        b.close(7, t0 + MINUTE)
-        for (i in 2..20) assertEquals(SosBook.Result.IGNORED, b.incoming(7, "Ana", null, t0 + i * MINUTE, t0 + i * MINUTE))
-        b.safe(7, t0 + 21 * MINUTE)
-        assertEquals("an echo", SosBook.Result.IGNORED, b.incoming(7, "Ana", null, t0 + 21 * MINUTE, t0 + 21 * MINUTE))
-        assertEquals("a new call", SosBook.Result.RAISED, b.incoming(7, "Ana", null, t0 + 22 * MINUTE, t0 + 22 * MINUTE))
+        fun call(minute: Int, number: Long?) = (t0 + minute * MINUTE).let { b.incoming(7, "Ana", null, it, it, number) }
+        assertEquals(SosBook.Result.RAISED, call(0, 1))
+        b.close(7)
+        for (i in 1..90) assertEquals(SosBook.Result.IGNORED, call(i, 1))
+        assertEquals("a new call right after", SosBook.Result.RAISED, call(90, 2))
+        b.change(7) { it.copy(silenced = true) }
+        assertEquals("the same call after a long gap", SosBook.Result.UPDATED, call(120, 2))
+        assertTrue(b[7]!!.silenced)
+        assertEquals("another call while one is open", SosBook.Result.RAISED, call(121, 3))
+        assertFalse(b[7]!!.silenced)
+        b.safe(7, t0 + 122 * MINUTE)
+        assertEquals("an echo", SosBook.Result.IGNORED, call(123, 3))
+        val again = SosBook(emptyList(), b.closed, b.calls)
+        assertEquals("remembered", SosBook.Result.IGNORED, again.incoming(7, "Ana", null, t0, t0, 3))
+        assertEquals("no number to go by", SosBook.Result.RAISED, call(124, null))
+        b.close(7)
+        assertEquals(SosBook.Result.RAISED, call(125, null))
+        b.safe(7, t0 + 126 * MINUTE)
+        assertEquals(SosBook.Result.IGNORED, call(126, null))
         assertTrue("found hours later: shown, not sounded", SosBook().run { incoming(7, "Ana", null, t0, t0 + 7 * HOUR); this[7]!!.silenced })
     }
 

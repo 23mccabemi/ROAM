@@ -153,6 +153,7 @@ data class Settings(
 data class MySos(
     val startedMs: Long,
     val lastSentMs: Long? = null,
+    /** Times the radio accepted it for sending. */
     val timesSent: Int = 0,
     /** Another radio repeated it at least once. */
     val relayed: Boolean = false,
@@ -160,6 +161,8 @@ data class MySos(
     val seenBy: List<String> = emptyList(),
     val coming: List<String> = emptyList(),
     val fix: Fix? = null,
+    /** Why it isn't going out right now, or that it's no longer repeated. Null while all is well. */
+    val problem: String? = null,
 )
 
 /** Someone else's SOS. Stays until they say they're safe or it's closed by hand. */
