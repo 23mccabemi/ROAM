@@ -12,6 +12,9 @@ sealed interface RoamPacket {
     data class Profile(val userId: Long, val color: Int, val phoneBattery: Int?, val name: String, val status: String) : RoamPacket
     data object AskLocation : RoamPacket
     data class SosSeen(val sosNode: NodeNum, val coming: Boolean) : RoamPacket
+    /** "Everyone OK?" */
+    data class AskOk(val id: Int) : RoamPacket
+    data class Ok(val id: Int, val ok: Boolean) : RoamPacket
 
     fun encode(): ByteArray {
         val out = ByteArrayOutputStream()
@@ -33,6 +36,8 @@ sealed interface RoamPacket {
                 out.write(little(4).putInt(sosNode.toInt()).array())
                 out.write(if (coming) 1 else 0)
             }
+            is AskOk -> { out.write(4); out.write(little(2).putShort(id.toShort()).array()) }
+            is Ok -> { out.write(5); out.write(little(2).putShort(id.toShort()).array()); out.write(if (ok) 1 else 0) }
         }
         return out.toByteArray()
     }
@@ -61,6 +66,8 @@ sealed interface RoamPacket {
                 }
                 2 -> AskLocation
                 3 -> if (body.remaining() < 5) null else SosSeen(body.int.toLong() and 0xFFFFFFFFL, body.get().toInt() and 1 == 1)
+                4 -> if (body.remaining() < 2) null else AskOk(body.short.toInt() and 0xFFFF)
+                5 -> if (body.remaining() < 3) null else Ok(body.short.toInt() and 0xFFFF, body.get().toInt() and 1 == 1)
                 else -> null
             }
         }

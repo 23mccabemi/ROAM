@@ -114,6 +114,11 @@ class MemoryStorage : Storage {
     val messages = LinkedHashMap<Long, Message>()
     val places = LinkedHashMap<Long, Place>()
     val sos = LinkedHashMap<NodeNum, CrewSos>()
+    val reach = LinkedHashMap<Long, ReachCell>()
+    override fun reach() = reach.values.toList()
+    override fun put(cell: ReachCell) { reach[cell.id] = cell }
+    override fun deleteReach(id: Long) { reach.remove(id) }
+    override fun wipeReach() = reach.clear()
     override fun load() = saved
     override fun save(saved: Saved) { this.saved = saved }
     override fun members() = members.values.toList()
@@ -128,7 +133,7 @@ class MemoryStorage : Storage {
     override fun deleteMessage(id: Long) { messages.remove(id) }
     override fun deletePlace(id: Long) { places.remove(id) }
     override fun deleteSos(node: NodeNum) { sos.remove(node) }
-    override fun wipeCrewData() { members.clear(); messages.clear(); places.clear(); sos.clear() }
+    override fun wipeCrewData() { members.clear(); messages.clear(); places.clear(); sos.clear(); reach.clear() }
 }
 
 class PlainVault(seed: Int) : Vault {
@@ -162,6 +167,10 @@ class FakeAlerts : Alerts {
     override fun sos(open: List<CrewSos>, alarm: Boolean) { this.alarm = alarm }
     override fun mySosStuck(reason: String?) { stuck = reason }
     override fun lowRadioBattery(percent: Int?) = Unit
+    val asks = mutableListOf<CheckIn?>()
+    val notes = mutableListOf<String>()
+    override fun checkIn(open: CheckIn?) { asks += open }
+    override fun note(key: String, title: String?, text: String, target: String) { if (title != null) notes += "$key: $title" }
     override fun clearAll() = Unit
 }
 

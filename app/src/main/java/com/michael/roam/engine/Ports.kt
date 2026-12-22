@@ -25,15 +25,19 @@ interface Storage {
     fun messages(): List<Message>
     fun places(): List<Place>
     fun crewSos(): List<CrewSos>
+    fun reach(): List<ReachCell>
     fun put(member: Member)
     fun put(message: Message)
     fun put(place: Place)
     fun put(sos: CrewSos)
+    fun put(cell: ReachCell)
+    fun deleteReach(id: Long)
+    fun wipeReach()
     fun deleteMember(node: NodeNum)
     fun deleteMessage(id: Long)
     fun deletePlace(id: Long)
     fun deleteSos(node: NodeNum)
-    /** Members, messages, places and SOS calls. */
+    /** Members, messages, places, SOS calls and the range log. */
     fun wipeCrewData()
 }
 
@@ -71,6 +75,10 @@ interface Alerts {
     fun mySosStopped(stopped: Boolean)
     /** Null takes the warning away. */
     fun lowRadioBattery(percent: Int?)
+    /** Someone asks if everyone is OK. Null takes it away. */
+    fun checkIn(open: CheckIn?)
+    /** One quiet notification per [key]. A null [title] takes it away. */
+    fun note(key: String, title: String?, text: String = "", target: String = "home")
     fun clearAll()
 }
 
@@ -122,6 +130,7 @@ data class Saved(
     val sentPoint: GeoPoint? = null,
     val sentPointMs: Long = 0,
     val lastFix: Fix? = null,
+    val checkIn: CheckIn? = null,
 )
 
 data class SavedCrew(

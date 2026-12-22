@@ -33,6 +33,8 @@ data class Member(
     /** The radio has this member's public key, so a private message can be sent. */
     val canMessagePrivately: Boolean = false,
     val muted: Boolean = false,
+    /** On the move when that position was sent, going by the one before it. */
+    val moving: Boolean = false,
 )
 
 /** GROUP or a member's node number. */
@@ -147,6 +149,13 @@ data class Settings(
     val baseMap: BaseMap = BaseMap.STREETS,
     val units: Units = Units.FEET_MILES,
     val autoUpdate: Boolean = true,
+    /** Say so when someone is further away than this. 0 is off. */
+    val farMeters: Int = 0,
+    /** Say so when nothing has been heard from someone for this long. 0 is off. */
+    val quietMinutes: Int = 0,
+    /** Remember where the radio had contact. Stays on this phone. */
+    val rangeLog: Boolean = false,
+    val rangeOnMap: Boolean = true,
 )
 
 /** My own SOS. */
@@ -178,3 +187,43 @@ data class CrewSos(
 
 /** A round of "where is everyone?". */
 data class LocationRequest(val startedMs: Long, val asked: Int, val answered: Set<NodeNum>)
+
+/** What the Find screen is doing to keep one person's position fresh. */
+data class Finding(val node: NodeNum, val step: FindStep, /** Why nothing can be asked, for [FindStep.STUCK]. */ val problem: String? = null)
+
+enum class FindStep {
+    /** The question is out. */
+    ASKING,
+    /** The position is recent, and asked for again while either of us moves. */
+    FRESH,
+    /** Neither of us is moving, so there's nothing to ask. */
+    STILL,
+    /** The last question got no answer. The next one waits longer. */
+    NO_ANSWER,
+    STUCK,
+}
+
+/** A round of "everyone OK?". There's one at a time: a new one replaces the last. */
+data class CheckIn(
+    /** 1 until 4095. The same in the packet and in the text for other apps. */
+    val id: Int,
+    val by: NodeNum,
+    val byName: String,
+    val mine: Boolean,
+    val startedMs: Long,
+    val answers: Map<NodeNum, CheckAnswer> = emptyMap(),
+    val myAnswer: CheckAnswer? = null,
+    /** The radio took my answer. False while it waits. */
+    val answerSent: Boolean = false,
+    /** Last time it was asked, for "ask again". */
+    val askedMs: Long = startedMs,
+)
+
+data class CheckAnswer(val ok: Boolean, val timeMs: Long)
+
+enum class Reach { GOOD, MIXED, NONE }
+
+/** A small square of ground, and how the radio did there. */
+data class ReachCell(val id: Long, val point: GeoPoint, val good: Int, val none: Int, val lastMs: Long) {
+    val reach get() = if (none == 0) Reach.GOOD else if (good == 0) Reach.NONE else Reach.MIXED
+}

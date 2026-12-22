@@ -53,6 +53,11 @@ class Store(context: Context, fileName: String? = "roam.db") : SQLiteOpenHelper(
     override fun places() = read("place") { readPlace(it) }
     override fun crewSos() = read("sos") { readCrewSos(it) }
 
+    override fun reach() = read("reach") { readReach(it) }
+    override fun put(cell: ReachCell) = put("reach", cell.id) { json(cell) }
+    override fun deleteReach(id: Long) = delete("reach", id)
+    override fun wipeReach() = write { it.delete("rows", "kind = 'reach'", null) }
+
     override fun put(member: Member) = put("member", member.node) { json(member) }
     override fun put(message: Message) = put("message", message.id) { json(message) }
     override fun put(place: Place) = put("place", place.id) { json(place) }
@@ -95,14 +100,32 @@ private fun readFix(o: JSONObject?) = o?.let { Fix(GeoPoint(it.getDouble("lat"),
 internal fun json(m: Member) = obj(
     "node" to m.node, "name" to m.name, "user" to m.userId, "color" to m.color, "status" to m.status, "fix" to m.fix?.let(::json),
     "heard" to m.lastHeardMs, "phone" to m.phoneBattery, "radio" to m.radioBattery, "hops" to m.hops, "snr" to m.snr?.toDouble(),
-    "key" to m.canMessagePrivately, "muted" to m.muted,
+    "key" to m.canMessagePrivately, "muted" to m.muted, "moving" to m.moving,
 )
 
 internal fun readMember(o: JSONObject) = Member(
     o.getLong("node"), o.getString("name"), o.longOrNull("user"), o.optInt("color"), o.optString("status"), readFix(o.optJSONObject("fix")),
-    o.optLong("heard"), o.intOrNull("phone"), o.intOrNull("radio"), o.intOrNull("hops"), o.floatOrNull("snr"),
-    o.optBoolean("key"), o.optBoolean("muted"),
+    lastHeardMs = o.optLong("heard"), phoneBattery = o.intOrNull("phone"), radioBattery = o.intOrNull("radio"), hops = o.intOrNull("hops"), snr = o.floatOrNull("snr"),
+    canMessagePrivately = o.optBoolean("key"), muted = o.optBoolean("muted"), moving = o.optBoolean("moving"),
 )
+
+internal fun json(r: ReachCell) = obj("id" to r.id, "point" to json(r.point), "good" to r.good, "none" to r.none, "last" to r.lastMs)
+internal fun readReach(o: JSONObject) = ReachCell(o.getLong("id"), readPoint(o.getJSONObject("point"))!!, o.optInt("good"), o.optInt("none"), o.optLong("last"))
+
+private fun json(a: CheckAnswer) = obj("ok" to a.ok, "time" to a.timeMs)
+private fun readAnswer(o: JSONObject?) = o?.let { CheckAnswer(it.getBoolean("ok"), it.getLong("time")) }
+private fun json(c: CheckIn) = obj(
+    "id" to c.id, "by" to c.by, "name" to c.byName, "mine" to c.mine, "started" to c.startedMs, "asked" to c.askedMs,
+    "answers" to JSONObject().apply { c.answers.forEach { (n, a) -> put(n.toString(), json(a)) } }, "my" to c.myAnswer?.let(::json), "sent" to c.answerSent,
+)
+private fun readCheckIn(o: JSONObject): CheckIn {
+    val answers = LinkedHashMap<NodeNum, CheckAnswer>()
+    o.optJSONObject("answers")?.let { all -> all.keys().forEach { k -> readAnswer(all.getJSONObject(k))?.let { answers[k.toLong()] = it } } }
+    return CheckIn(
+        o.getInt("id"), o.getLong("by"), o.optString("name"), o.optBoolean("mine"), o.getLong("started"), answers,
+        readAnswer(o.optJSONObject("my")), o.optBoolean("sent"), o.optLong("asked"),
+    )
+}
 
 internal fun json(m: Message) = obj(
     "id" to m.id, "packet" to m.packetId, "thread" to m.thread, "from" to m.from, "name" to m.fromName, "color" to m.fromColor,
@@ -153,7 +176,7 @@ private fun readLongs(o: JSONObject?): Map<Long, Long> {
 
 internal fun json(s: Saved) = obj(
     "name" to s.name, "color" to s.color, "status" to s.status, "sharing" to s.sharing,
-    "settings" to s.settings.let { obj("pace" to it.pace.name, "theme" to it.theme.name, "map" to it.baseMap.name, "units" to it.units.name, "autoUpdate" to it.autoUpdate) },
+    "settings" to s.settings.let { obj("pace" to it.pace.name, "theme" to it.theme.name, "map" to it.baseMap.name, "units" to it.units.name, "autoUpdate" to it.autoUpdate, "far" to it.farMeters, "quiet" to it.quietMinutes, "range" to it.rangeLog, "rangeMap" to it.rangeOnMap) },
     "userId" to s.userId, "node" to s.node, "radio" to s.radioAddress, "radioWanted" to s.radioWanted,
     "crew" to s.crew?.let { obj("name" to it.name, "key" to it.sealedKey, "channel" to it.channelName, "lora" to it.lora?.let(::json), "mine" to it.mine, "link" to it.sealedLink) },
     "backups" to JSONObject().apply {
@@ -174,6 +197,7 @@ internal fun json(s: Saved) = obj(
     "hidden" to JSONArray(s.hiddenPlaces), "removals" to JSONArray(s.placeRemovals.map { json(it) }),
     "profileSent" to s.profileSent, "profileSentAt" to s.profileSentMs,
     "sentPoint" to s.sentPoint?.let(::json), "sentPointAt" to s.sentPointMs, "lastFix" to s.lastFix?.let(::json),
+    "checkIn" to s.checkIn?.let(::json),
 )
 
 internal fun readSaved(o: JSONObject): Saved {
@@ -191,6 +215,7 @@ internal fun readSaved(o: JSONObject): Saved {
         settings = Settings(
             settings.enum("pace", defaults.pace), settings.enum("theme", defaults.theme), settings.enum("map", defaults.baseMap),
             settings.enum("units", defaults.units), settings.optBoolean("autoUpdate", defaults.autoUpdate),
+            settings.optInt("far"), settings.optInt("quiet"), settings.optBoolean("range"), settings.optBoolean("rangeMap", true),
         ),
         userId = o.optLong("userId"), node = o.optLong("node"), radioAddress = o.textOrNull("radio"), radioWanted = o.optBoolean("radioWanted"),
         crew = o.optJSONObject("crew")?.let {
@@ -212,5 +237,6 @@ internal fun readSaved(o: JSONObject): Saved {
         placeRemovals = o.optJSONArray("removals").items { readPlace(getJSONObject(it)) },
         profileSent = o.optString("profileSent"), profileSentMs = o.optLong("profileSentAt"),
         sentPoint = readPoint(o.optJSONObject("sentPoint")), sentPointMs = o.optLong("sentPointAt"), lastFix = readFix(o.optJSONObject("lastFix")),
+        checkIn = o.optJSONObject("checkIn")?.let(::readCheckIn),
     )
 }

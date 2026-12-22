@@ -61,4 +61,9 @@ class RoamPacketTest {
         assertEquals(long, parts.joinToString(" "))
         assertArrayEquals("é".repeat(300).toByteArray(), splitText("é".repeat(300)).joinToString("").toByteArray())
     }
+
+    @Test fun checkInPackets() {
+        for (r in listOf(RoamPacket.AskOk(4095), RoamPacket.AskOk(1), RoamPacket.Ok(4095, true), RoamPacket.Ok(7, false))) assertEquals(r, RoamPacket.decode(r.encode()))
+        assertEquals(null, RoamPacket.decode(RoamPacket.Ok(7, true).encode().copyOf(5)))
+    }
 }
