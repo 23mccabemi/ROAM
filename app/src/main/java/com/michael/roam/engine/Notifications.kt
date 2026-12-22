@@ -1,0 +1,270 @@
+package com.michael.roam.engine
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
+import androidx.core.graphics.drawable.IconCompat
+import com.michael.roam.R
+import com.michael.roam.model.*
+
+/** Everything that reaches someone while they aren't looking at the app. */
+class Notifications(private val context: Context) : Alerts {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private val alarm = Alarm(context)
+    private var sosShown = emptySet<NodeNum>()
+
+    init {
+        val sosSound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        manager.createNotificationChannels(
+            listOf(
+                channel(GROUP_CHAT, "Group messages", NotificationManager.IMPORTANCE_HIGH),
+                channel(PRIVATE_CHAT, "Private messages", NotificationManager.IMPORTANCE_HIGH),
+                channel(WARNINGS, "Warnings on the map", NotificationManager.IMPORTANCE_HIGH),
+                channel(SOS, "SOS", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Someone in your group needs help"
+                    // The app plays the alarm itself, so it can keep going until someone reacts.
+                    setSound(null, sosSound)
+                    enableVibration(false)
+                    // Only has an effect when the user allows ROAM to override Do Not Disturb.
+                    setBypassDnd(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+                channel(MY_SOS, "Your own SOS", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) },
+                channel(BATTERY, "Radio battery", NotificationManager.IMPORTANCE_DEFAULT),
+                channel(LINK, "Radio link", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shown while ROAM keeps the radio connected"
+                    setShowBadge(false)
+                },
+            )
+        )
+    }
+
+    private fun channel(id: String, name: String, importance: Int) = NotificationChannel(id, name, importance)
+
+    @SuppressLint("MissingPermission")
+    private fun show(tag: String, notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        // A phone has a limit on notifications, and some makers throw when it's reached.
+        try { manager.notify(tag, ID, notification) } catch (e: RuntimeException) { Log.e("ROAM", "Couldn't notify", e) }
+    }
+
+    private fun base(channel: String, target: String) = NotificationCompat.Builder(context, channel)
+        .setSmallIcon(icon(context))
+        .setContentIntent(open(context, target))
+        .setAutoCancel(true)
+
+    override fun messages(thread: ThreadId, title: String, group: Boolean, unread: List<Message>) {
+        val me = Person.Builder().setName("You").setKey("me").build()
+        val style = NotificationCompat.MessagingStyle(me).setGroupConversation(group)
+        if (group) style.setConversationTitle(title)
+        unread.forEach { m ->
+            val text = if (m.kind == MessageKind.PLACE) "Marked a place: ${m.text}" else m.text
+            style.addMessage(text, m.timeMs, Person.Builder().setName(m.fromName.ifEmpty { title }).setKey(m.from.toString()).build())
+        }
+        val reply = NotificationCompat.Action.Builder(
+            0, "Reply",
+            PendingIntent.getService(
+                context, thread.toInt(),
+                service(RoamService.REPLY).putExtra(RoamService.THREAD, thread),
+                // The system fills in the text, so this one has to be changeable.
+                PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+            ),
+        )
+            .addRemoteInput(RemoteInput.Builder(RoamService.TEXT).setLabel("Message").build())
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setAllowGeneratedReplies(false)
+            .build()
+        val last = unread.lastOrNull() ?: return
+        show(
+            "thread:$thread",
+            base(if (group) GROUP_CHAT else PRIVATE_CHAT, "thread:$thread")
+                .setStyle(style)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setWhen(last.timeMs).setShowWhen(true)
+                .addAction(reply)
+                .build()
+        )
+    }
+
+    override fun clearThread(thread: ThreadId) = manager.cancel("thread:$thread", ID)
+
+    override fun place(place: Place) = show(
+        "place:${place.id}",
+        base(WARNINGS, "place:${place.id}")
+            .setContentTitle("Warning: ${place.name}")
+            .setContentText("${place.byName} marked it on the map")
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setWhen(place.timeMs).setShowWhen(true)
+            .build()
+    )
+
+    override fun clearPlace(id: Long) = manager.cancel("place:$id", ID)
+
+    override fun sos(open: List<CrewSos>, alarm: Boolean) {
+        val nodes = open.mapTo(HashSet()) { it.node }
+        (sosShown - nodes).forEach { manager.cancel("sos:$it", ID) }
+        sosShown = nodes
+        open.forEach { s ->
+            val where = if (s.fix == null) "Their location isn't known yet." else "Open ROAM to see where they are."
+            val target = open(context, "sos:${s.node}")
+            val b = base(SOS, "sos:${s.node}")
+                .setContentTitle("SOS from ${s.name}")
+                .setContentText(where)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setColor(0xFFB3261E.toInt())
+                .setOngoing(true).setAutoCancel(false)
+                .setOnlyAlertOnce(s.silenced)
+                .setWhen(s.startedMs).setShowWhen(true)
+            if (!s.silenced) {
+                b.setFullScreenIntent(target, true)
+                // Swiping it away has to stop the noise too.
+                b.setDeleteIntent(sosAction(RoamService.SILENCE, s.node))
+                b.addAction(0, "Silence", sosAction(RoamService.SILENCE, s.node))
+            }
+            if (!s.iAmComing) b.addAction(0, "I'm on my way", sosAction(RoamService.COMING, s.node))
+            show("sos:${s.node}", b.build())
+        }
+        main.post { this.alarm.sound(alarm) }
+    }
+
+    private fun sosAction(action: String, node: NodeNum) = PendingIntent.getService(
+        context, node.toInt(), service(action).putExtra(RoamService.NODE, node), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    override fun mySosStuck(reason: String?) {
+        if (reason == null) return manager.cancel("mySos", ID)
+        show(
+            "mySos",
+            base(MY_SOS, "radio")
+                .setContentTitle("Your SOS isn't going out")
+                .setContentText("$reason ROAM keeps trying. If you have phone signal, call for help.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText("$reason ROAM keeps trying. If you have phone signal, call for help."))
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setOngoing(true).setAutoCancel(false)
+                .build()
+        )
+        main.post { alarm.buzz() }
+    }
+
+    override fun lowRadioBattery(percent: Int?) {
+        if (percent == null) return manager.cancel("battery", ID)
+        show(
+            "battery",
+            base(BATTERY, "radio")
+                .setContentTitle("Radio battery at $percent%")
+                .setContentText("When it runs out, your group can't reach you.")
+                .build()
+        )
+    }
+
+    override fun clearAll() {
+        manager.activeNotifications.filter { it.tag != null && it.tag != "battery" }.forEach { manager.cancel(it.tag, it.id) }
+        sosShown = emptySet()
+        main.post { alarm.sound(false) }
+    }
+
+    private fun service(action: String) = Intent(context, RoamService::class.java).setAction(action)
+
+    companion object {
+        const val GROUP_CHAT = "group"
+        const val PRIVATE_CHAT = "private"
+        const val WARNINGS = "warnings"
+        const val SOS = "sos"
+        const val MY_SOS = "my_sos"
+        const val BATTERY = "battery"
+        const val LINK = "link"
+        const val OPEN = "open"
+        private const val ID = 1
+
+        private var icon: IconCompat? = null
+
+        /** The launcher's white mark, without the wide margin that launcher icons need. */
+        @Synchronized
+        fun icon(context: Context): IconCompat = icon ?: run {
+            val full = BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher_foreground)
+            val margin = full.width / 5
+            val size = full.width - 2 * margin
+            IconCompat.createWithBitmap(Bitmap.createBitmap(full, margin, margin, size, size)).also { icon = it }
+        }
+
+        /** Opens the app at [target], e.g. "thread:5" or "radio". */
+        fun open(context: Context, target: String): PendingIntent {
+            val intent = Intent(Intent.ACTION_MAIN)
+                .setClassName(context, "com.michael.roam.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(OPEN, target)
+            return PendingIntent.getActivity(context, target.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+    }
+}
+
+/** Sound and vibration that don't stop by themselves. Main thread only. */
+private class Alarm(private val context: Context) {
+    private var player: MediaPlayer? = null
+    private var on = false
+    private val usage = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+
+    @Suppress("DEPRECATION")
+    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+
+    fun sound(want: Boolean) {
+        if (want == on) return
+        on = want
+        if (want) {
+            vibrate(longArrayOf(0, 600, 300, 600, 300, 600, 1200), repeat = 0)
+            player = play()
+        } else {
+            vibrator?.cancel()
+            player?.run { try { stop() } catch (e: IllegalStateException) { Log.w("ROAM", e) }; release() }
+            player = null
+        }
+    }
+
+    fun buzz() { if (!on) vibrate(longArrayOf(0, 400, 200, 400, 200, 400), repeat = -1) }
+
+    // The alarm usage is what lets this through Do Not Disturb and from the background.
+    @Suppress("DEPRECATION")
+    private fun vibrate(pattern: LongArray, repeat: Int) { vibrator?.vibrate(VibrationEffect.createWaveform(pattern, repeat), usage) }
+
+    private fun play(): MediaPlayer? {
+        for (type in listOf(RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_NOTIFICATION)) {
+            val sound = RingtoneManager.getDefaultUri(type) ?: continue
+            val p = MediaPlayer()
+            try {
+                p.setAudioAttributes(usage)
+                p.setDataSource(context, sound)
+                p.isLooping = true
+                p.prepare()
+                p.start()
+                return p
+            } catch (e: Exception) {
+                p.release()
+                Log.w("ROAM", "Couldn't play the alarm sound", e)
+            }
+        }
+        return null
+    }
+}

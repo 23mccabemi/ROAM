@@ -28,6 +28,8 @@ interface Radio {
      * The result arrives as [RadioEvent.Sending], [RadioEvent.Relayed], [RadioEvent.Delivered] or [RadioEvent.Failed].
      */
     fun send(packet: OutPacket): Long
+    /** Drops matching packets the radio hasn't taken yet, including ones due for another try. No event follows for those. */
+    fun clearQueue(match: (OutPacket) -> Boolean = { true })
 
     /** Writes a channel and reads it back. True when the radio really has it. */
     suspend fun writeChannel(channel: ChannelInfo): Boolean

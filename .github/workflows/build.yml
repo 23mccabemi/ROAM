@@ -34,7 +34,7 @@ jobs:
         id: test
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace --no-daemon 2>&1 | tee build.log
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
 
       - name: Unpack signing key
         id: key
@@ -59,6 +59,27 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk roam.apk
           sha256sum roam.apk | cut -d' ' -f1 > roam.apk.sha256
 
+      # Opens the app on an emulated phone and walks through it. A crash here stops the release.
+      - name: Allow hardware emulation
+        if: steps.test.outcome == 'success'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on an emulator
+        id: smoke
+        if: steps.test.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: bash .github/scripts/smoke.sh
+
       - name: Publish release
         if: github.ref == 'refs/heads/main' && steps.apk.outcome == 'success'
         env:
@@ -80,8 +101,9 @@ jobs:
           mkdir -p "$out/screens" "$out/tests"
           cp app/build/outputs/roborazzi/*.png "$out/screens/" 2>/dev/null || true
           cp app/build/test-results/testDebugUnitTest/*.xml "$out/tests/" 2>/dev/null || true
-          printf 'run=%s\nsha=%s\ntests=%s\nkey=%s\napk=%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" \
-            "${{ steps.test.outcome }}" "${{ steps.key.outputs.present }}" "${{ steps.apk.outcome }}" > "$out/status.txt"
+          mkdir -p "$out/smoke"; cp smoke/*.png smoke/*.txt "$out/smoke/" 2>/dev/null || true
+          printf 'run=%s\nsha=%s\ntests=%s\nkey=%s\napk=%s\nsmoke=%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" \
+            "${{ steps.test.outcome }}" "${{ steps.key.outputs.present }}" "${{ steps.apk.outcome }}" "${{ steps.smoke.outcome }}" > "$out/status.txt"
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
           git checkout -q --orphan ci-logs-new
