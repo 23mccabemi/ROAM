@@ -246,7 +246,7 @@ private fun MapButton(icon: ImageVector, label: String, active: Boolean = false,
 
 @Composable
 private fun GroupPill(name: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = LocalRoamColors.current.floating, shadowElevation = 4.dp, modifier = modifier.heightIn(min = 48.dp)) {
+    Surface(onClick = onClick, shape = CircleShape, color = LocalRoamColors.current.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 4.dp, modifier = modifier.heightIn(min = 48.dp)) {
         Row(Modifier.padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OneLine(name.ifBlank { "Your group" }, MaterialTheme.typography.titleMedium, Modifier.weight(1f, fill = false))
             Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
@@ -267,7 +267,7 @@ private fun RadioPill(radio: RadioStatus, onClick: () -> Unit) {
         else -> "Offline"
     }
     Surface(
-        onClick = onClick, shape = CircleShape, color = roam.floating, shadowElevation = 4.dp,
+        onClick = onClick, shape = CircleShape, color = roam.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 4.dp,
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (ready) "Radio connected, battery $words" else "Radio: $words" },
     ) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -400,7 +400,7 @@ private fun HomeNotice(api: RoamApi, me: Me, members: List<Member>, threads: Lis
 private fun NoticeCard(title: String, detail: String?, action: String, onAction: () -> Unit, other: String? = null, onOther: () -> Unit = {}) {
     val stacked = largeText() || other != null
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = MaterialTheme.shapes.large, color = LocalRoamColors.current.floating, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.large, color = LocalRoamColors.current.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = if (stacked) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
