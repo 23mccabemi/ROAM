@@ -64,7 +64,7 @@ internal fun bubbles(
     me: Me, members: List<Member>, places: List<Place>, sos: List<CrewSos>, unread: Set<NodeNum>, selected: NodeNum?, now: Long,
 ): List<Bubble> {
     val out = ArrayList<Bubble>()
-    fun person(node: NodeNum, name: String, color: Int, fix: Fix, heardMs: Long, call: Boolean) {
+    fun person(node: NodeNum, name: String, color: Int, fix: Fix, heardMs: Long, call: Boolean, moving: Boolean) {
         val words = buildString {
             append(name.trim().ifEmpty { "No name" })
             if (call) append(", needs help")
@@ -75,8 +75,10 @@ internal fun bubbles(
             "p$node", Kind.PERSON, node, fix.point, shortName(name), initials(name), words, color,
             heardMs = heardMs, health = freshness(heardMs, now),
             // An emergency is never faint. Its age is on the SOS screen.
-            faint = !call && freshness(fix.timeMs, now) == Freshness.OLD,
+            faint = !call && freshness(fix.timeMs, now, moving) == Freshness.OLD,
             unread = node in unread, sos = call, selected = node == selected,
+            // Only for the person being looked at: a crowd of circles says nothing.
+            accuracyM = fix.accuracyM?.takeIf { (call || node == selected) && it in 4f..5000f },
         )
     }
     val calls = sos.associateBy { it.node }
@@ -84,9 +86,9 @@ internal fun bubbles(
         val call = calls[m.node]
         // An SOS without its own position still has the last place that person was seen.
         val fix = call?.fix ?: m.fix ?: return@forEach
-        person(m.node, m.name, m.color, fix, max(m.lastHeardMs, call?.lastHeardMs ?: 0), call != null)
+        person(m.node, m.name, m.color, fix, max(m.lastHeardMs, call?.lastHeardMs ?: 0), call != null, m.moving && call?.fix == null)
     }
-    sos.forEach { s -> if (members.none { it.node == s.node }) s.fix?.let { person(s.node, s.name, 0, it, s.lastHeardMs, true) } }
+    sos.forEach { s -> if (members.none { it.node == s.node }) s.fix?.let { person(s.node, s.name, 0, it, s.lastHeardMs, true, false) } }
     places.forEach { p ->
         val kind = placeKindName(p.kind)
         out += Bubble("m${p.id}", Kind.PLACE, p.id, p.point, shortName(p.name.ifBlank { kind }), "", if (p.name.isBlank()) kind else "$kind, ${p.name.trim()}", place = p.kind)

@@ -242,4 +242,14 @@ class BubblesTest {
         assertEquals("Bartholomew the…", shortName("Bartholomew the Third"))
         assertEquals("No name", shortName(" "))
     }
+
+    @Test fun someoneWhoWasWalkingFadesSooner() {
+        fun one(minAgo: Int, moving: Boolean, selected: Long? = null) =
+            bubbles(Me(), listOf(member(1, here, minAgo).copy(moving = moving)), emptyList(), emptyList(), emptySet(), selected, now).single()
+        assertEquals(false, one(7, false).faint)
+        assertEquals(true, one(7, true).faint)
+        assertEquals(false, one(3, true).faint)
+        assertEquals("a circle only for whoever is looked at", null, one(1, false).accuracyM)
+        assertEquals(20f, one(1, false, selected = 1).accuracyM)
+    }
 }

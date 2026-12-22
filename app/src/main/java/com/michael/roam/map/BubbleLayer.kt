@@ -48,6 +48,7 @@ import com.michael.roam.model.Me
 import com.michael.roam.model.Member
 import com.michael.roam.model.NodeNum
 import com.michael.roam.model.Place
+import com.michael.roam.model.ReachCell
 import com.michael.roam.model.ThreadId
 import com.michael.roam.ui.parts.LocalNow
 import com.michael.roam.ui.parts.LocalStill
@@ -69,7 +70,7 @@ private data class Spot(val key: String, val words: String, val at: IntOffset)
 @Composable
 internal fun BubbleLayer(
     modifier: Modifier, field: BubbleField, bubbles: List<Bubble>, headingDeg: Float?, sent: Flow<ThreadId>,
-    projector: Projector?, moves: MutableIntState, dark: Boolean, onOpen: (Pin) -> Unit,
+    projector: Projector?, moves: MutableIntState, dark: Boolean, reach: List<ReachCell>, onOpen: (Pin) -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -86,6 +87,7 @@ internal fun BubbleLayer(
         )
     }
     val open by rememberUpdatedState(onOpen)
+    val range = remember(reach) { RangeDots(reach) }
 
     val frame = remember { mutableIntStateOf(0) }
     // Drawing finds out that something has to move, and these pass it on.
@@ -132,6 +134,7 @@ internal fun BubbleLayer(
                 val c = canvas.nativeCanvas
                 val save = c.save()
                 c.scale(this.density, this.density)
+                range.draw(c, p, field.width, field.height)
                 paint.draw(c, field, p.zoom, p.bearing)
                 c.restoreToCount(save)
             }
@@ -168,6 +171,7 @@ private fun animationsOff(context: Context) = Settings.Global.getFloat(context.c
 fun BubblePreview(
     modifier: Modifier, me: Me, members: List<Member>, places: List<Place>, sos: List<CrewSos>, unread: Set<NodeNum>, selected: NodeNum?,
     center: GeoPoint, zoom: Double, dark: Boolean, contentPadding: PaddingValues,
+    reach: List<ReachCell> = emptyList(),
     onTapMember: (NodeNum) -> Unit = {}, onTapPlace: (Long) -> Unit = {}, onTapEmpty: () -> Unit = {}, onTapMe: () -> Unit = {},
 ) {
     val now = LocalNow.current
@@ -206,7 +210,7 @@ fun BubblePreview(
         }.pointerInput(field, dp) {
             detectTapGestures { at -> field.pick(at.x / dp, at.y / dp)?.let { open(it) } ?: empty() }
         },
-    ) { BubbleLayer(Modifier.fillMaxSize(), field, list, me.headingDeg, remember { emptyFlow() }, projector, moves, dark) { open(it) } }
+    ) { BubbleLayer(Modifier.fillMaxSize(), field, list, me.headingDeg, remember { emptyFlow() }, projector, moves, dark, reach) { open(it) } }
 }
 
 private class FlatProjector(private val center: GeoPoint, override val zoom: Double) : Projector {

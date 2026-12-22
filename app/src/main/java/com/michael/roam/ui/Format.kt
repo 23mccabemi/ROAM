@@ -123,6 +123,16 @@ fun age(then: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
 /** For the middle of a sentence: "Position from 3 min ago", "Position from just now". */
 fun ageInSentence(then: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()) = age(then, now, zone).let { if (it == "now") "just now" else it }
 
+/** Like [ageInSentence], but counts the first minute too. For following someone. */
+fun ageClosely(then: Long, now: Long): String {
+    val s = (now - then) / 1000
+    return if (s < 10) "just now" else if (s < 60) "${s / 10 * 10} sec ago" else ageInSentence(then, now)
+}
+
+/** Someone who was walking isn't there any more, so an older position of theirs says so. */
+fun fixWords(fix: Fix, moving: Boolean, now: Long): String =
+    ageInSentence(fix.timeMs, now) + if (moving && now - fix.timeMs >= 2 * 60_000) ", while moving" else ""
+
 /** How long until something ends: "20 min", "3 hr", "2 days". */
 fun remaining(until: Long, now: Long): String {
     val min = ((until - now) / 60_000).coerceAtLeast(1)

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -242,6 +243,7 @@ fun ChatScreen(
             if (thread != GROUP) open(Route.Chat(GROUP))
         },
         onMark = { open(Route.Mark(null)) },
+        onCheckIn = { open(Route.CheckIn) },
         onQuick = send,
     )
 }
@@ -634,7 +636,7 @@ private fun MessageSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttachSheet(fix: Fix?, group: Boolean, onDismiss: () -> Unit, onShare: (Fix) -> Unit, onMark: () -> Unit, onQuick: (String) -> Unit) {
+private fun AttachSheet(fix: Fix?, group: Boolean, onDismiss: () -> Unit, onShare: (Fix) -> Unit, onMark: () -> Unit, onCheckIn: () -> Unit, onQuick: (String) -> Unit) {
     val now = LocalNow.current
     val audience = if (group) null else "Everyone in the group will see it"
     Sheet(onDismiss) {
@@ -649,6 +651,7 @@ private fun AttachSheet(fix: Fix?, group: Boolean, onDismiss: () -> Unit, onShar
             onClick = if (fix == null) null else ({ onShare(fix); onDismiss() }),
         )
         Line("Mark a place", detail = audience, leading = { RowIcon(Icons.Outlined.Place) }, onClick = { onMark(); onDismiss() })
+        if (group) Line("Everyone OK?", detail = "One tap to ask, one tap to answer", leading = { RowIcon(Icons.Outlined.HowToReg) }, onClick = { onCheckIn(); onDismiss() })
         Section("Quick replies")
         FlowRow(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickReplies.forEach { q -> Choice(q) { onQuick(q); onDismiss() } }

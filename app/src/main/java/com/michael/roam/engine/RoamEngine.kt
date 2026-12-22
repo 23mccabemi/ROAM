@@ -2,6 +2,9 @@ package com.michael.roam.engine
 
 import com.michael.roam.model.*
 import com.michael.roam.radio.*
+import com.michael.roam.ui.ageInSentence
+import com.michael.roam.ui.distance
+import com.michael.roam.ui.joinNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -87,6 +90,17 @@ class RoamEngine(
     private var precisionBusy = false
     private var precisionRetryAt = 0L
     private var precisionFailures = 0
+    private var find: FindPlan? = null
+    /** My running question or answer in a check-in. */
+    private val checkPackets = recent<Long, Int>(20)
+    private var answerAttempt: Attempt? = null
+    private var answerRetryAt = 0L
+    private var answerTries = 0
+    private val apart = ApartWatch()
+    /** Since when my radio has been able to hear the group. */
+    private var listeningSince: Long? = null
+    private lateinit var reachLog: ReachLog
+    private var silenceMarkedAt = 0L
 
     private val closeFind = CloseFind(
         ::now, nearby, alerts, ::tellOne, { crewKey?.key }, { saved.node }, { saved.sharing }, { saved.settings.loudLight }, { people[it] },
@@ -106,6 +120,9 @@ class RoamEngine(
     private val mySosFlow = MutableStateFlow<MySos?>(saved.mySos)
     private val crewSosFlow = MutableStateFlow<List<CrewSos>>(emptyList())
     private val requestFlow = MutableStateFlow<LocationRequest?>(null)
+    private val findingFlow = MutableStateFlow<Finding?>(null)
+    private val checkInFlow = MutableStateFlow(saved.checkIn)
+    private val reachFlow = MutableStateFlow<List<ReachCell>>(emptyList())
     private val samePersonFlow = MutableStateFlow<Pair<Member, Member>?>(null)
     private val noticeFlow = MutableSharedFlow<String>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val sentFlow = MutableSharedFlow<ThreadId>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -123,6 +140,9 @@ class RoamEngine(
     override val request: StateFlow<LocationRequest?> = requestFlow
     override val closeBy: StateFlow<CloseBy?> = closeFind.closeBy
     override val lightRequest: StateFlow<LightRequest?> = closeFind.request
+    override val finding: StateFlow<Finding?> = findingFlow
+    override val checkIn: StateFlow<CheckIn?> = checkInFlow
+    override val reach: StateFlow<List<ReachCell>> = reachFlow
     override val found: StateFlow<List<FoundRadio>> = link.found
     override val scanning: StateFlow<Boolean> = link.scanning
     override val samePerson: StateFlow<Pair<Member, Member>?> = samePersonFlow
@@ -144,6 +164,8 @@ class RoamEngine(
         store.members().forEach { people[it.node] = it }
         store.places().forEach { placeMap[it.id] = it }
         sosBook = SosBook(store.crewSos(), saved.closedSos, saved.sosCalls)
+        reachLog = ReachLog(store.reach())
+        reachFlow.value = reachLog.list
         setPace()
         publishCrew(); publishMe(); publishMembers(); publishPlaces(); publishThreads()
         crewSosFlow.value = sosBook.list
@@ -214,7 +236,7 @@ class RoamEngine(
     private fun air(p: OutPacket): Long {
         val id = link.send(if (p.to == BROADCAST) p.copy(channelKey = checkNotNull(crewKey).key) else p)
         // ROAM's own small packets are housekeeping, apart from a question somebody asked.
-        if (p.port != Port.PRIVATE || RoamPacket.decode(p.payload) == RoamPacket.AskLocation) shownPackets[id] = p.to
+        if (p.port != Port.PRIVATE || RoamPacket.decode(p.payload).let { it == RoamPacket.AskLocation || it is RoamPacket.AskOk || it is RoamPacket.Ok }) shownPackets[id] = p.to
         return id
     }
 
@@ -403,11 +425,18 @@ class RoamEngine(
         crewKey = null
         people.clear(); chats.clear(); byId.clear(); placeMap.clear(); receipts.clear(); flights.clear()
         sosBook = SosBook()
+        reachLog.clear()
+        reachFlow.value = emptyList()
+        find = null
+        findingFlow.value = null
+        answerAttempt = null
+        checkInFlow.value = null
+        listeningSince = null
         store.wipeCrewData()
         update {
             it.copy(
                 crew = null, readMarks = emptyMap(), mutes = emptySet(), safe = null, closedSos = emptyMap(), sosCalls = emptyMap(), notSamePerson = emptySet(),
-                hiddenPlaces = emptySet(), placeRemovals = emptyList(), profileSent = "", profileSentMs = 0, sentPoint = null, sentPointMs = 0,
+                hiddenPlaces = emptySet(), placeRemovals = emptyList(), profileSent = "", profileSentMs = 0, sentPoint = null, sentPointMs = 0, checkIn = null,
             )
         }
         pacer.lastPoint = null
@@ -596,7 +625,10 @@ class RoamEngine(
             is RadioEvent.NodeKnown -> nodeKnown(e)
             is RadioEvent.Sending -> accepted(e.id)
             is RadioEvent.Relayed -> relayed(e.id)
-            is RadioEvent.Delivered -> flights[e.id]?.let { report(it.message, if (it.group) Delivery.RELAYED else Delivery.DELIVERED) }
+            is RadioEvent.Delivered -> {
+                mark(good = true)
+                flights[e.id]?.let { report(it.message, if (it.group) Delivery.RELAYED else Delivery.DELIVERED) }
+            }
             is RadioEvent.Failed -> failed(e)
             is RadioEvent.Notice -> say(e.text)
         }
@@ -619,6 +651,10 @@ class RoamEngine(
             changeMySos { it.copy(lastSentMs = now, timesSent = it.timesSent + 1) }
             stuck(null)
         }
+        if (id in checkPackets && answerAttempt?.id == id) {
+            answerAttempt = null
+            changeCheckIn { it.copy(answerSent = true) }
+        }
         if (id in safePackets && safeAttempt?.id == id) {
             safeAttempt = null
             update { it.copy(safe = it.safe?.let { s -> s.copy(times = s.times + 1, nextMs = now + SosPlan.FAST_MS) }) }
@@ -626,6 +662,7 @@ class RoamEngine(
     }
 
     private fun relayed(id: Long) {
+        mark(good = true)
         // Proof can come after the radio seemed not to answer.
         if (sosPackets[id] == false) accepted(id)
         flights[id]?.let { report(it.message, Delivery.RELAYED) }
@@ -634,6 +671,7 @@ class RoamEngine(
     }
 
     private fun failed(e: RadioEvent.Failed) {
+        if (e.heardNoRelay) mark(good = false)
         flights[e.id]?.let { flight ->
             val m = byId[flight.message]
             if (m != null && flight.group && !e.heardNoRelay && m.delivery == Delivery.WAITING && !onCrewChannel()) {
@@ -646,6 +684,10 @@ class RoamEngine(
         if (e.heardNoRelay && e.id !in askPackets) return
         val now = now()
         when (e.id) {
+            in checkPackets -> if (answerAttempt?.id == e.id) {
+                answerAttempt = null
+                answerRetryAt = now + 30 * SECOND
+            } else if (checkInFlow.value?.let { it.mine && it.id == checkPackets[e.id] } == true) say("The question may not have gone out. ${e.reason}")
             in sosPackets -> if (sosAttempt?.id == e.id) {
                 sosAttempt = null
                 sosRetryAt = now + 15 * SECOND
@@ -678,6 +720,7 @@ class RoamEngine(
                 lastHeardMs = maxOf(m.lastHeardMs, e.lastHeardMs?.takeIf { it <= now() } ?: 0),
                 hops = m.hops ?: e.hops,
                 fix = fix ?: m.fix,
+                moving = if (fix == null) m.moving else wasMoving(m.fix, fix) ?: false,
             )
         )
     }
@@ -697,6 +740,8 @@ class RoamEngine(
         }
         val at = messageTime(p.rxTimeMs, now())
         heard(p, at)
+        // A packet the radio kept while I was away says nothing about where I am now.
+        if (now() - at < MINUTE) mark(good = true)
         when (p.port) {
             Port.TEXT -> text(p, at)
             Port.ALERT -> alert(p, at)
@@ -711,6 +756,8 @@ class RoamEngine(
                 // Only for me: a whole group can't be made to ring at once.
                 is RoamPacket.Light -> if (toMe) closeFind.light(p.from, r, fresh = now() - at < 2 * MINUTE)
                 is RoamPacket.Beacon -> if (toMe) closeFind.beacon(p.from, r.on, fresh = now() - at < 2 * MINUTE)
+                is RoamPacket.AskOk -> if (fromCrew) askedIfOk(p.from, r.id, at)
+                is RoamPacket.Ok -> if (fromCrew) saidOk(p.from, r.id, r.ok, at)
                 null -> Unit
             }
         }
@@ -745,6 +792,9 @@ class RoamEngine(
         val text = String(p.payload).replace("\u0007", "").trim()
         // Old ROAM versions put control messages in text packets, starting with a zero byte.
         if (text.isEmpty() || p.payload[0] == 0.toByte()) return
+        CheckText.idOf(text)?.let { id -> if (thread == GROUP) return askedIfOk(p.from, id, at) }
+        // Someone on the official app answers a check-in in words.
+        checkInFlow.value?.let { if (people[p.from]?.userId == null && at >= it.startedMs && CheckText.isYes(text)) saidOk(p.from, it.id, true, at) }
         val replyId = p.replyId?.takeIf { it != 0L }
         if (p.emoji && replyId != null) {
             find(thread, replyId)?.let { save(it.withReaction(text, nameOf(p.from))) }
@@ -786,7 +836,14 @@ class RoamEngine(
             sosBook[p.from]?.let(store::put)
             crewSosFlow.value = sosBook.list
         }
-        member(p.from) { if (sosChanged || fix.timeMs >= (it.fix?.timeMs ?: 0)) it.copy(fix = fix) else it }
+        val before = people[p.from]?.fix
+        val moving = wasMoving(before, fix)
+        member(p.from) { if (sosChanged || fix.timeMs >= (it.fix?.timeMs ?: 0)) it.copy(fix = fix, moving = moving ?: (it.moving && fix.timeMs == it.fix?.timeMs)) else it }
+        if (find?.node == p.from) {
+            // The same position again: their phone has nothing newer, so asking on wouldn't help.
+            find?.heard(moving ?: false.takeIf { before?.timeMs == fix.timeMs })
+            pumpFind()
+        }
         requestFlow.value?.let { r ->
             if ((askedNode == null || askedNode == p.from) && at >= r.startedMs - SECOND) requestFlow.value = r.copy(answered = r.answered + p.from)
         }
@@ -938,6 +995,7 @@ class RoamEngine(
         pumpRemovals()
         pumpMessages()
         sendProfileSoon()
+        pumpAnswer()
         transmitPosition(Why.ROUTINE)
         host.keepAwake((saved.mySos != null && saved.mySos?.problem != SOS_OVER) || saved.safe != null)
     }
@@ -946,6 +1004,9 @@ class RoamEngine(
         val now = now()
         pump()
         closeFind.tick()
+        pumpFind()
+        watchGroup(now)
+        checkInFlow.value?.let { if (now - it.askedMs > CHECK_IN_MS) endCheckIn() }
         requestFlow.value?.let { if (now - it.startedMs > 2 * MINUTE) requestFlow.value = null }
         placeMap.values.filter { p -> p.expiresMs?.let { it <= now } == true }.forEach { removeLocalPlace(it.id) }
         // The radio went quiet on these: no result will come.
@@ -1041,6 +1102,7 @@ class RoamEngine(
         if (now - (askedAt[key] ?: 0) < 30 * SECOND) return@post say("Already asked. Give it a moment.")
         if (node != null && people[node]?.canMessagePrivately != true) return@post say("Your radio doesn't have ${nameOf(node)}'s key yet. Ask everyone instead.")
         askedAt[key] = now
+        if (node != null && find?.node == node) find?.asked(now, myFix())
         askedNode = node
         val id = air(OutPacket(Port.PRIVATE, RoamPacket.AskLocation.encode(), to = node ?: BROADCAST, wantAck = node != null))
         if (node != null) askPackets[id] = nameOf(node)
@@ -1060,6 +1122,164 @@ class RoamEngine(
     override fun askLight(node: NodeNum) = post {
         if (!onAir()) return@post say("Can't ask right now. ${whyNotOnAir()}")
         if (!closeFind.ask(node)) say("Your radio doesn't have ${nameOf(node)}'s key yet. Try again once you've heard from them.")
+    }
+
+    // ---- Find
+
+    override fun setFinding(node: NodeNum?) = post {
+        if (node == find?.node) return@post
+        find = node?.let { n -> FindPlan(n, theyMove = true.takeIf { people[n]?.moving == true }) }
+        pumpFind()
+    }
+
+    private fun pumpFind() {
+        val plan = find
+        val m = plan?.let { people[it.node] }
+        if (plan == null || m == null) { findingFlow.value = null; return }
+        val now = now()
+        val me = location.fix.value
+        val stuck = when {
+            !onAir() -> whyNotOnAir()
+            !m.canMessagePrivately -> "Your radio doesn't have ${m.name}'s key yet, so it can't ask."
+            else -> null
+        }
+        if (stuck != null) { findingFlow.value = Finding(plan.node, FindStep.STUCK, stuck); return }
+        plan.step(now, me, m.fix)
+        if (plan.due(now, me, m.fix) && now - (askedAt[m.node] ?: 0) >= FindPlan.GAP_MS) {
+            val first = plan.askedMs == null
+            // Only the first is worth the radio's own repeats. Their position is the answer to the rest.
+            air(OutPacket(Port.PRIVATE, RoamPacket.AskLocation.encode(), to = m.node, wantAck = first))
+            askedAt[m.node] = now
+            plan.asked(now, me)
+        }
+        findingFlow.value = Finding(plan.node, plan.step(now, me, m.fix))
+    }
+
+    // ---- Check-in
+
+    private fun changeCheckIn(change: (CheckIn) -> CheckIn) {
+        val old = checkInFlow.value ?: return
+        val next = change(old)
+        checkInFlow.value = next
+        update { it.copy(checkIn = next) }
+    }
+
+    private fun openCheckIn(c: CheckIn) {
+        answerAttempt = null; answerRetryAt = 0; answerTries = 0
+        checkInFlow.value = c
+        update { it.copy(checkIn = c) }
+    }
+
+    private fun endCheckIn() {
+        checkInFlow.value = null
+        answerAttempt = null
+        update { it.copy(checkIn = null) }
+        alerts.checkIn(null)
+    }
+
+    override fun startCheckIn() = post {
+        val now = now()
+        if (!onAir()) return@post say("Can't ask right now. ${whyNotOnAir()}")
+        val old = checkInFlow.value?.takeIf { it.mine }
+        if (old != null && now - old.askedMs in 0 until CHECK_AGAIN_MS) return@post say("You asked ${ageInSentence(old.askedMs, now)}. Give people a few minutes.")
+        // The same number again, so whoever has answered isn't asked twice.
+        val c = old?.copy(askedMs = now) ?: CheckIn(random.nextInt(1, 4096), saved.node, saved.name, true, now)
+        if (old == null) { alerts.checkIn(null); openCheckIn(c) } else changeCheckIn { c }
+        checkPackets[air(OutPacket(Port.PRIVATE, RoamPacket.AskOk(c.id).encode(), wantAck = true))] = c.id
+        // Phones without ROAM can't show that. They get it as a message, sent only when there is such a phone and it hasn't answered.
+        if (people.values.any { it.userId == null && it.node !in c.answers && now - it.lastHeardMs < 24 * HOUR })
+            checkPackets[air(OutPacket(Port.TEXT, CheckText.ask(c.id).toByteArray(), wantAck = true))] = c.id
+    }
+
+    private fun askedIfOk(from: NodeNum, id: Int, at: Long) {
+        if (id == 0 || now() - at > CHECK_IN_MS) return
+        val old = checkInFlow.value
+        // The packet, the text for other apps, and "ask again" all carry the same number.
+        if (old != null && old.id == id && old.by == from) {
+            if (old.myAnswer == null && at - old.askedMs > MINUTE) {
+                changeCheckIn { it.copy(askedMs = at) }
+                if (GROUP !in saved.mutes) alerts.checkIn(checkInFlow.value)
+            }
+            return
+        }
+        // Mine goes on unless theirs is newer: two people asking at once shouldn't wipe each other's answers.
+        if (old != null && old.mine && at - old.startedMs < CHECK_AGAIN_MS) return
+        openCheckIn(CheckIn(id, from, nameOf(from), false, at, mapOf(from to CheckAnswer(true, at))))
+        if (GROUP !in saved.mutes && now() - at < NOTIFY_WITHIN_MS) alerts.checkIn(checkInFlow.value)
+    }
+
+    private fun saidOk(from: NodeNum, id: Int, ok: Boolean, at: Long) {
+        val c = checkInFlow.value ?: return
+        if (c.id != id || (c.answers[from]?.timeMs ?: 0) > at) return
+        val before = c.answers[from]
+        changeCheckIn { it.copy(answers = it.answers + (from to CheckAnswer(ok, at))) }
+        if (!ok && before?.ok != false) alerts.note("hand:$from", "${nameOf(from)} needs a hand", "They answered the check-in.", "person:$from")
+    }
+
+    override fun answerCheckIn(ok: Boolean) = post {
+        val c = checkInFlow.value ?: return@post
+        if (c.mine) return@post
+        alerts.checkIn(null)
+        if (c.myAnswer?.ok == ok) return@post
+        answerAttempt = null; answerRetryAt = 0; answerTries = 0
+        changeCheckIn { it.copy(myAnswer = CheckAnswer(ok, now()), answerSent = false) }
+        pumpAnswer()
+    }
+
+    /** An answer waits for the radio like a message does. */
+    private fun pumpAnswer() {
+        val c = checkInFlow.value ?: return
+        val mine = c.myAnswer ?: return
+        val now = now()
+        if (c.answerSent || !onAir() || now < answerRetryAt || answerTries >= 5) return
+        answerAttempt?.let { if (now - it.sinceMs in 0..2 * MINUTE) return }
+        answerTries++
+        val id = air(OutPacket(Port.PRIVATE, RoamPacket.Ok(c.id, mine.ok).encode(), wantAck = true))
+        answerAttempt = Attempt(id, now)
+        checkPackets[id] = c.id
+    }
+
+    override fun closeCheckIn() = post { endCheckIn() }
+
+    // ---- Separation and range. Both only listen: nothing here sends anything.
+
+    private fun watchGroup(now: Long) {
+        if (!onAir()) listeningSince = null else if (listeningSince == null) { listeningSince = now; silenceMarkedAt = now }
+        val s = saved.settings
+        val news = apart.step(now, location.fix.value, people.values, s.farMeters, s.quietMinutes, listeningSince)
+        if (news.far.isNotEmpty()) {
+            val (m, meters) = news.far.first()
+            alerts.note(
+                "far", if (news.far.size == 1) "${m.name} is about ${distance(meters, s.units)} away" else "${joinNames(news.far.map { it.first.name })} are far away",
+                "Past the ${distance(s.farMeters.toDouble(), s.units)} you set. Going by ${if (news.far.size == 1) "a position from ${ageInSentence(m.fix?.timeMs ?: now, now)}" else "their last positions"}.",
+                if (news.far.size == 1) "person:${m.node}" else "home",
+            )
+        }
+        if (news.quiet.isNotEmpty()) alerts.note(
+            "quiet", "Nothing heard from ${joinNames(news.quiet.map { it.first.name })} for ${s.quietMinutes} min",
+            "Often that's just distance, hills or a radio that's off.", if (news.quiet.size == 1) "person:${news.quiet.first().first.node}" else "home",
+        )
+        // Long enough without a word that everyone's regular position must have been missed.
+        val since = listeningSince
+        val heard = people.values.maxOfOrNull { it.lastHeardMs } ?: return
+        if (since != null && now - maxOf(heard, since) >= ReachLog.SILENCE_MS && now - silenceMarkedAt >= MINUTE) { silenceMarkedAt = now; mark(good = false) }
+    }
+
+    private fun mark(good: Boolean) {
+        if (!saved.settings.rangeLog || saved.crew == null) return
+        val now = now()
+        val fix = location.fix.value ?: return
+        if (now - fix.timeMs !in -SECOND..MINUTE || (fix.accuracyM ?: 0f) > 50f) return
+        val cell = reachLog.mark(fix.point, good, now) ?: return
+        store.put(cell)
+        reachLog.dropped?.let(store::deleteReach)
+        reachFlow.value = reachLog.list
+    }
+
+    override fun clearReach() = post {
+        reachLog.clear()
+        store.wipeReach()
+        reachFlow.value = emptyList()
     }
 
     override fun mergeMembers(old: NodeNum, new: NodeNum) = post {

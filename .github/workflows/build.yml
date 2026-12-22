@@ -119,4 +119,5 @@ jobs:
           cp -r "$out"/. .
           git add -A
           git commit -qm "Build ${GITHUB_RUN_NUMBER}: ${{ steps.test.outcome }}"
-          git push -qf origin HEAD:ci-logs
+          # A side branch keeps its results apart, so it can't replace those of another build.
+          git push -qf origin "HEAD:${{ (github.ref_name == 'main' || github.ref_name == 'native-rebuild') && 'ci-logs' || format('ci-logs-{0}', github.ref_name) }}"

@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -30,9 +31,13 @@ import kotlin.random.Random
 @Composable
 fun NameStep(api: RoamApi) {
     var name by rememberSaveable { mutableStateOf("") }
+    val practice = LocalPractice.current.start
     // Random, so a group that sets up together doesn't end up all one color. The last two are dull, so they're only given by choice.
     val go = { if (name.isNotBlank()) api.setProfile(name.trim(), Random.nextInt(MemberPalette.size - 2)) }
-    Page("What's your name?", null, bottom = { MainButton("Continue", enabled = name.isNotBlank(), onClick = go) }) {
+    Page("What's your name?", null, bottom = {
+        MainButton("Continue", enabled = name.isNotBlank(), onClick = go)
+        practice?.let { TextAction("Try it with a pretend group first", Modifier.align(Alignment.CenterHorizontally), onClick = it) }
+    }) {
         Body("Your group sees it on the map and next to your messages.")
         Entry(name, { name = fitBytes(it, MAX_PERSON_NAME_BYTES) }, "Name", go)
     }

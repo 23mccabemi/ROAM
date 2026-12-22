@@ -3,12 +3,15 @@ package com.michael.roam.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.SocialDistance
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +62,9 @@ fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit) {
     var pick by rememberSaveable { mutableStateOf<Pick?>(null) }
     val notify = rememberAsk(Need.NOTIFICATIONS) { api.permissionsChanged() }
 
+    val practice = LocalPractice.current
+    var starting by rememberSaveable { mutableStateOf(false) }
+
     Page("Settings", null) {
         CardGroup {
             Line(me.name.ifBlank { "You" }, detail = me.status.ifBlank { "Name, color and status" }, leading = { Avatar(me.name, me.color, 52.dp) }, onClick = { open(Route.You) })
@@ -73,16 +79,26 @@ fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit) {
             SwitchLine("Loud find requests", "Rings when someone nearby is looking for you", s.loudLight) { on -> api.changeSettings { it.copy(loudLight = on) } }
             Line("How often", value = paceName(s.pace), onClick = { pick = Pick.PACE })
         }
+        if (!practice.on) CardGroup("Staying together") {
+            Line("Separation alert", value = if (s.farMeters == 0 && s.quietMinutes == 0) "Off" else "On", leading = { RowIcon(Icons.Outlined.SocialDistance) }, onClick = { open(Route.Apart) })
+            Line("Range log", value = if (s.rangeLog) "On" else "Off", leading = { RowIcon(Icons.Outlined.CellTower) }, onClick = { open(Route.Range) })
+        }
         CardGroup("App") {
-            Line("Offline maps", detail = "Save an area before you lose signal", leading = { RowIcon(Icons.Outlined.DownloadForOffline) }, onClick = { open(Route.OfflineMaps) })
+            if (!practice.on) Line("Offline maps", detail = "Save an area before you lose signal", leading = { RowIcon(Icons.Outlined.DownloadForOffline) }, onClick = { open(Route.OfflineMaps) })
             Line("Theme", value = themeName(s.theme), leading = { RowIcon(Icons.Outlined.DarkMode) }, onClick = { pick = Pick.THEME })
             Line("Units", value = unitsName(s.units), leading = { RowIcon(Icons.Outlined.Straighten) }, onClick = { pick = Pick.UNITS })
+            if (practice.start != null) Line("Practice mode", detail = "Try ROAM with a pretend group", leading = { RowIcon(Icons.Outlined.School) }, onClick = { starting = true })
         }
-        slots.updateSection(s.autoUpdate) { on -> api.changeSettings { it.copy(autoUpdate = on) } }
+        if (!practice.on) slots.updateSection(s.autoUpdate) { on -> api.changeSettings { it.copy(autoUpdate = on) } }
         CardGroup {
             Line("About ROAM", value = BuildConfig.VERSION_NAME, leading = { RowIcon(Icons.Outlined.Info) }, onClick = { open(Route.About) })
         }
     }
+
+    if (starting) Confirm(
+        "Start practice mode?", "You get a pretend group on the map, and nothing you do is sent to anyone. Your own group keeps running, and an SOS from them ends practice.",
+        "Start", { starting = false },
+    ) { practice.start?.invoke() }
 
     val close = { pick = null }
     when (pick) {

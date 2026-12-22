@@ -7,6 +7,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.SignalCellularConnectedNoInternet0Bar
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +68,12 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
     // Far away a light can't be seen, so it isn't offered.
     val offerLight = close?.light != null || close?.strength != null || where == null || where.meters < LIGHT_M
 
+    LifecycleResumeEffect(api, node) {
+        api.setFinding(node)
+        onPauseOrDispose { api.setFinding(null) }
+    }
+    val finding by api.finding.collectAsStateWithLifecycle()
+
     Page(m.name, onBack, bottom = {
         // The radio can't carry the question while it's away, and it isn't kept for later.
         val ask: @Composable (Modifier) -> Unit = { mod -> QuietButton("Ask for location", mod, enabled = radio.state == LinkState.READY) { api.askLocation(m.node) } }
@@ -68,7 +84,11 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
         if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ask(Modifier); write(Modifier) }
         else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ask(Modifier.weight(1f)); write(Modifier.weight(1f)) }
     }) {
-        if (useCloseBlock(where, close)) CloseBlock(m.name, m.color, close) else WhereBlock(me, fix, settings.units, m.name, now)
+        if (useCloseBlock(where, close)) CloseBlock(m.name, m.color, close)
+        else {
+            WhereBlock(me, fix, settings.units, m.name, now, closely = true, moving = m.moving)
+            finding?.takeIf { it.node == node }?.let { FindRow(it, m.name.trim().substringBefore(' ').ifEmpty { "they" }) }
+        }
         if (offerLight) LightCard(m.name, m.color, close?.light, canAsk = radio.state == LinkState.READY && m.canMessagePrivately, onAsk = { api.askLight(m.node) }, onStop = api::stopLight)
 
         CardGroup {
@@ -101,6 +121,32 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
     }
 }
 
+/** One quiet line on what's being done about the position's age. */
+@Composable
+private fun FindRow(f: Finding, name: String) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val words = when (f.step) {
+        FindStep.ASKING -> "Asking for a new position"
+        FindStep.FRESH -> "Updates while you or $name move"
+        FindStep.STILL -> "You're both standing still"
+        FindStep.NO_ANSWER -> "No answer yet. $name may be out of range or not sharing. ROAM keeps trying."
+        FindStep.STUCK -> "Can't update. ${f.problem.orEmpty()}"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(bottom = 4.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val icon = Modifier.size(16.dp)
+        when {
+            f.step == FindStep.ASKING && !LocalStill.current -> CircularProgressIndicator(icon, color = quiet, strokeWidth = 2.dp)
+            f.step == FindStep.STILL -> Icon(Icons.Outlined.PauseCircleOutline, null, icon, tint = quiet)
+            f.step == FindStep.NO_ANSWER || f.step == FindStep.STUCK -> Icon(Icons.Outlined.SignalCellularConnectedNoInternet0Bar, null, icon, tint = quiet)
+            else -> Icon(Icons.Outlined.Sync, null, icon, tint = quiet)
+        }
+        Text(words, style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.weight(1f, fill = false).padding(start = 8.dp))
+    }
+}
+
 @Composable
 private fun ReplaceDialog(m: Member, others: List<Member>, onDismiss: () -> Unit, onPick: (NodeNum) -> Unit) {
     var old by remember { mutableStateOf<Member?>(null) }
@@ -121,6 +167,9 @@ fun WhereBlock(
     arrow: Color = MaterialTheme.colorScheme.primary,
     ring: Color = MaterialTheme.colorScheme.outlineVariant,
     dial: Dp = 220.dp,
+    /** Counts the seconds, for a position that's being kept fresh. */
+    closely: Boolean = false,
+    moving: Boolean = false,
 ) {
     val where = whereIs(me.fix, fix, units)
     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -148,7 +197,7 @@ fun WhereBlock(
                 },
                 style = MaterialTheme.typography.titleLarge, color = ink, textAlign = TextAlign.Center,
             )
-            if (fix != null) Text("Updated ${ageInSentence(fix.timeMs, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.padding(top = 4.dp))
+            if (fix != null) Text("Updated ${if (closely && now - fix.timeMs < 60_000) ageClosely(fix.timeMs, now) else fixWords(fix, moving, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

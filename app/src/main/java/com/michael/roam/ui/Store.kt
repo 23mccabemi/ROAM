@@ -4,8 +4,9 @@ import android.content.Context
 import com.michael.roam.model.ThreadId
 
 /** Half-written messages and one-time choices. Written as you type, so a killed app loses nothing. */
-class UiStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("ui", Context.MODE_PRIVATE)
+/** [practice] keeps what's typed to the pretend group away from the drafts of the user's own. */
+class UiStore(context: Context, practice: Boolean = false) {
+    private val prefs = context.applicationContext.getSharedPreferences(if (practice) "ui_practice" else "ui", Context.MODE_PRIVATE)
 
     fun draft(thread: ThreadId): String = prefs.getString("draft:$thread", "") ?: ""
 

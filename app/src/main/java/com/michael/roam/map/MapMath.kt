@@ -63,7 +63,9 @@ internal fun fitView(points: List<GeoPoint>, widthDp: Double, heightDp: Double, 
 /** How much a position can still be trusted. */
 enum class Freshness { FRESH, AGING, OLD }
 
-internal fun freshness(timeMs: Long, now: Long): Freshness {
+/** Someone who was walking is somewhere else within minutes, so for them it runs out much sooner. */
+internal fun freshness(timeMs: Long, now: Long, moving: Boolean = false): Freshness {
     val min = (now - timeMs) / 60_000
+    if (moving) return if (min < 2) Freshness.FRESH else if (min < 6) Freshness.AGING else Freshness.OLD
     return if (min < 5) Freshness.FRESH else if (min < 30) Freshness.AGING else Freshness.OLD
 }

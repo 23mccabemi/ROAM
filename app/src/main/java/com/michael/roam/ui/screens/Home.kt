@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.PersonAddAlt
@@ -117,6 +118,7 @@ fun HomeScreen(
     val sos by api.crewSos.collectAsStateWithLifecycle()
     val settings by api.settings.collectAsStateWithLifecycle()
     val threads by api.threads.collectAsStateWithLifecycle()
+    val reach by api.reach.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val location = rememberAsk(Need.LOCATION) { api.permissionsChanged() }
     val density = LocalDensity.current
@@ -186,10 +188,11 @@ fun HomeScreen(
                         onTapMe = { open(Route.You) },
                         onLongPress = { open(Route.Mark(it)) },
                         contentPadding = PaddingValues(top = top, bottom = low),
+                        reach = if (settings.rangeLog && settings.rangeOnMap) reach else emptyList(),
                     ),
                     Modifier.fillMaxSize(),
                 )
-                SosFab(hold, onTap = { open(Route.SosSend) }, onSend = onSos, modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = low + 44.dp))
+                SosFab(hold, onTap = { open(Route.SosSend) }, onSend = onSos, live = !LocalPractice.current.on, modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = low + 44.dp))
                 Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = low + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     MapButton(Icons.Outlined.Layers, "Map type") { layers = true }
                     MapButton(Icons.Outlined.MyLocation, "Center on me", active = control.following) {
@@ -308,7 +311,7 @@ fun PersonCard(m: Member, me: Me, units: Units, radioReady: Boolean, modifier: M
                         when { where == null -> if (fix == null) "No location yet" else "On the map"; where.close -> "Close by"; else -> where.short },
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    Text(if (fix != null) "Updated ${ageInSentence(fix.timeMs, now)}" else seenWords(m, now), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(if (fix != null) "Updated ${fixWords(fix, m.moving, now)}" else seenWords(m, now), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
                 m.phoneBattery?.let { Stat(Icons.Outlined.PhoneAndroid, "$it%", "Phone battery $it percent", it <= LOW_BATTERY) }
                 m.radioBattery?.let { Stat(Icons.Outlined.SignalCellularAlt, "$it%", "Radio battery $it percent", it <= LOW_BATTERY) }
@@ -363,6 +366,7 @@ fun waitingCount(api: RoamApi, threads: List<Thread>): Int {
 @Composable
 private fun HomeNotice(api: RoamApi, me: Me, members: List<Member>, threads: List<Thread>, location: Ask, store: UiStore, open: (Route) -> Unit) {
     val same by api.samePerson.collectAsStateWithLifecycle()
+    val asked by api.checkIn.collectAsStateWithLifecycle()
     val radio by api.radio.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val strip = stripFor(radio, members, waitingCount(api, threads), LocalNow.current)
@@ -374,7 +378,9 @@ private fun HomeNotice(api: RoamApi, me: Me, members: List<Member>, threads: Lis
     }
     val pair = same
     val action = strip.action
+    val ask = asked
     when {
+        ask != null && !ask.mine && ask.myAnswer == null -> NoticeCard("${ask.byName} asks if you're OK", null, "I'm OK", { api.answerCheckIn(true) }, "Need a hand", { api.answerCheckIn(false) })
         !location.granted && context.hasOnlyRoughLocation() -> NoticeCard("Precise location is off", "ROAM can't show who's where without it.", if (location.blocked) "Open settings" else "Turn on", location.request)
         !location.granted -> NoticeCard(
             "Turn on location", if (location.blocked) "It's blocked for ROAM. Allow it in your phone's settings." else "To see your group, share where you are and send it with an SOS.",
@@ -442,6 +448,7 @@ private fun PeopleSheet(
     open: (Route) -> Unit, onPick: (Member) -> Unit, say: (String) -> Unit,
 ) {
     val request by api.request.collectAsStateWithLifecycle()
+    val checkIn by api.checkIn.collectAsStateWithLifecycle()
     val radio by api.radio.collectAsStateWithLifecycle()
     val now = LocalNow.current
     val sorted = remember(members, me.fix) { byDistance(members, me.fix) }
@@ -460,13 +467,19 @@ private fun PeopleSheet(
         item(key = "you") {
             Line("${me.name.ifBlank { "You" }} (you)", detail = me.status.ifBlank { null }, leading = { Avatar(me.name, me.color, 44.dp) }, onClick = { open(Route.You) })
         }
-        item(key = "invite") {
-            Line("Invite people", titleColor = MaterialTheme.colorScheme.primary, leading = {
-                Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-                }
-            }, onClick = { open(Route.Group) })
+        if (members.isNotEmpty()) item(key = "checkIn") {
+            Line("Everyone OK?", detail = checkInWords(checkIn, members), leading = { RoundIcon(Icons.Outlined.HowToReg) }, onClick = { open(Route.CheckIn) })
         }
+        item(key = "invite") {
+            Line("Invite people", titleColor = MaterialTheme.colorScheme.primary, leading = { RoundIcon(Icons.Outlined.PersonAddAlt) }, onClick = { open(Route.Group) })
+        }
+    }
+}
+
+@Composable
+private fun RoundIcon(icon: ImageVector) {
+    Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
     }
 }
 

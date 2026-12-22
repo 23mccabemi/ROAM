@@ -92,6 +92,12 @@ class MapScreensTest {
         sos = listOf(CrewSos(12, "Kit", now - 60_000, now, null)),
     )
 
+    @Test fun accuracyCircle() = map(
+        "accuracy",
+        listOf(member(1, "Ana Whitfield", 1, -110, -140).let { it.copy(fix = it.fix!!.copy(accuracyM = 60f)) }, member(2, "Dev", 2, 60, -210, 7).copy(moving = true), member(3, "Wren", 3, 120, 90, 7)),
+        selected = 1,
+    )
+
     @Test fun bubblesInOneSpot() = map("group", (1L..12L).map { member(it, "Person $it", it.toInt(), it.toInt(), -90) } + member(20, "Priya", 7, 90, 120))
 
     @Test fun savedAreas() {

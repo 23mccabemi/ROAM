@@ -39,17 +39,19 @@ fun GroupScreen(api: RoamApi, open: (Route) -> Unit, onBack: () -> Unit, onLeave
     val context = LocalContext.current
     var leaving by rememberSaveable { mutableStateOf(false) }
     val crew = current ?: return
+    val practice = LocalPractice.current.on
     Page(crew.name.ifBlank { "Group" }, onBack) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (practice) Small("This is a pretend group, so there's no invite. Your own group has a code here that others can scan.")
+        else Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Scan to join", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
             Qr(crew.inviteLink, Modifier.widthIn(max = 240.dp).fillMaxWidth())
         }
-        MainButton("Share invite link", Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
+        if (!practice) MainButton("Share invite link", Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, crew.inviteLink)
             context.open(Intent.createChooser(send, "Invite to ${crew.name}"))
         }
-        Small("Anyone with this invite can read messages and see locations. Only share it with people you trust.")
+        if (!practice) Small("Anyone with this invite can read messages and see locations. Only share it with people you trust.")
 
         CardGroup("${members.size + 1} people") {
             Line("${me.name} (you)", leading = { Avatar(me.name, me.color) }, onClick = { open(Route.You) })
@@ -59,7 +61,8 @@ fun GroupScreen(api: RoamApi, open: (Route) -> Unit, onBack: () -> Unit, onLeave
         }
         CardGroup {
             SwitchLine("Mute group messages", "An SOS still comes through", threads.firstOrNull { it.id == GROUP }?.muted ?: false) { api.setMuted(GROUP, it) }
-            Line("Leave group", titleColor = LocalRoamColors.current.sosText, onClick = { leaving = true })
+            if (members.isNotEmpty()) Line("Everyone OK?", detail = "Ask the whole group at once", onClick = { open(Route.CheckIn) })
+            if (!practice) Line("Leave group", titleColor = LocalRoamColors.current.sosText, onClick = { leaving = true })
         }
     }
     if (leaving) Confirm(

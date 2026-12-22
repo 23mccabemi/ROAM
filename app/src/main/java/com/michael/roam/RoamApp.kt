@@ -14,6 +14,7 @@ import com.michael.roam.engine.Host
 import com.michael.roam.engine.KeyVault
 import com.michael.roam.engine.LocationFeed
 import com.michael.roam.engine.Notifications
+import com.michael.roam.engine.PracticeRoam
 import com.michael.roam.engine.RoamApi
 import com.michael.roam.engine.RoamEngine
 import com.michael.roam.engine.RoamService
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +50,25 @@ class RoamApp : Application() {
         get() = replacement ?: real.value
         /** For tests and screenshots. */
         set(value) { replacement = value }
+
+    /** The pretend group while practicing. It never takes [engine]'s place: the service and its alarms stay with the user's own group. */
+    val practice: StateFlow<PracticeRoam?> get() = practicing
+    private val practicing = MutableStateFlow<PracticeRoam?>(null)
+    private var practiceScope: CoroutineScope? = null
+
+    fun startPractice() {
+        // Nobody should be looking at a pretend map during an emergency.
+        if (practicing.value != null || engine.mySos.value != null || engine.crewSos.value.isNotEmpty()) return
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        practiceScope = scope
+        practicing.value = PracticeRoam(engine.me, engine.settings.value, Clock.System, scope, engine::setCompass)
+    }
+
+    fun leavePractice() {
+        practicing.value = null
+        practiceScope?.cancel()
+        practiceScope = null
+    }
 
     override fun onCreate() {
         super.onCreate()

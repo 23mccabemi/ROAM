@@ -13,10 +13,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.michael.roam.engine.RoamApi
 import com.michael.roam.ui.RealSlots
 import com.michael.roam.ui.RoamRoot
+import com.michael.roam.ui.parts.Practice
 import com.michael.roam.ui.unanswered
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
@@ -27,17 +29,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val engine: RoamApi = (application as RoamApp).engine
+        val app = application as RoamApp
+        val engine: RoamApi = app.engine
         // Before the first frame, or the lock screen would cover an incoming SOS.
         overLockScreen(engine.crewSos.value.unanswered() != null || engine.lightRequest.value != null)
         lifecycleScope.launch {
             combine(engine.crewSos, engine.lightRequest) { sos, light -> sos.unanswered() != null || light != null }.distinctUntilChanged().collect { overLockScreen(it) }
         }
+        // An SOS always wins over practice, and so does someone looking for me.
+        lifecycleScope.launch { engine.crewSos.collect { if (it.unanswered() != null) app.leavePractice() } }
+        lifecycleScope.launch { engine.lightRequest.collect { if (it != null) app.leavePractice() } }
         enableEdgeToEdge()
         // Restored state already includes what the intent opened the first time.
         if (savedInstanceState == null) read(intent)
         setContent {
-            RoamRoot(engine, RealSlots, link, onLinkHandled = { link = null }, onDarkBars = ::bars)
+            val pretend by app.practice.collectAsStateWithLifecycle()
+            RoamRoot(
+                pretend ?: engine, RealSlots, link, onLinkHandled = { link = null }, onDarkBars = ::bars,
+                practice = Practice(pretend != null, start = if (pretend == null) app::startPractice else null, leave = app::leavePractice),
+            )
         }
     }
 
@@ -50,11 +60,13 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent?) {
         // Coming back from the recent apps list repeats the old intent.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        // Both light up targets only show what the engine already knows, so there's no screen to open.
-        when (val open = intent.getStringExtra("open")) {
-            null, "light" -> Unit
-            "lightYes" -> (application as RoamApp).engine.answerLight(true)
-            else -> link = open
+        val app = application as RoamApp
+        // A notification is about the user's own group.
+        when (val open = intent.getStringExtra("open") ?: return) {
+            // These two only show what the engine already knows, so there's no screen to open.
+            "light" -> app.leavePractice()
+            "lightYes" -> { app.leavePractice(); app.engine.answerLight(true) }
+            else -> { app.leavePractice(); link = open }
         }
     }
 

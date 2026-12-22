@@ -8,8 +8,12 @@
 - **Maps that work offline.** Save any area ahead of time.
 - **Group chat and private messages.** Written offline, sent when the radio is back. The app says what the radio proved: sent, relayed, or delivered.
 - **SOS.** Hold to send. Goes out with or without a GPS fix, repeats until it's relayed, and shows who has seen it and who is coming.
-- **Find someone in a crowd.** An arrow from far away, a warmer or colder signal between the phones up close, and a button that makes their phone ring and blink in their color.
 - **Marked places.** Meeting points, camp and warnings, shared with the group.
+- **Find someone in a crowd.** An arrow from far away, with a position that refreshes by itself. Up close, a warmer or colder signal between the phones, and a button that makes their phone ring and blink in their color.
+- **Everyone OK?** One tap asks the group, one tap answers, and you see who hasn't yet.
+- **Separation alert.** Your phone tells you when someone gets too far away or goes quiet. Off until you turn it on.
+- **Range log.** Colors the map by where your radio had contact. Kept on your phone only.
+- **Practice mode.** A pretend group to try the app with. Needs no radio and sends nothing.
 - **Private by default.** Each crew gets a random 256-bit key. Other people's Meshtastic nodes can relay the crew's traffic without being able to read it.
 - **Gentle on radio batteries.** Nothing is sent without a reason: location goes out on movement, and there are no background pings.
 - **Updates itself** from this repo's releases, when you say so.

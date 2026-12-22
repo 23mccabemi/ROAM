@@ -105,4 +105,50 @@ class BehaviorTest {
         rule.onNodeWithText("No radio connected").assertIsDisplayed()
         assertEquals(0, rule.onAllNodesWithText("Set up later").fetchSemanticsNodes().size)
     }
+
+    @Test fun oneTapAnswersACheckIn() {
+        val api = FakeRoam.hikers().apply { checkIn.value = com.michael.roam.model.CheckIn(7, FakeRoam.ANA, "Ana Whitfield", false, System.currentTimeMillis()) }
+        start(api)
+        rule.onNodeWithText("I'm OK").performClick()
+        assertTrue("answerCheckIn true" in api.calls)
+        assertEquals(0, rule.onAllNodesWithText("I'm OK").fetchSemanticsNodes().size)
+    }
+
+    @Test fun findingStopsWithTheScreen() {
+        val api = FakeRoam.hikers()
+        start(api, "person:${FakeRoam.ANA}")
+        rule.waitForIdle()
+        assertTrue("setFinding ${FakeRoam.ANA}" in api.calls)
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        assertEquals("setFinding null", api.calls.last { it.startsWith("setFinding") })
+    }
+
+    @Test fun practiceNeverSendsAnSosAndSaysSo() {
+        val api = FakeRoam.hikers()
+        var left = false
+        rule.setContent { RoamRoot(api, FakeSlots, null, {}, { _, _ -> }, com.michael.roam.ui.parts.Practice(true, leave = { left = true })) }
+        rule.onNodeWithText("Practice. Nothing is sent.").assertIsDisplayed()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("SOS").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(5000)
+        rule.onNodeWithContentDescription("SOS").performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertFalse("startSos" in api.calls)
+        // Even a full hold only explains.
+        rule.onNodeWithText("SOS is off in practice").assertIsDisplayed()
+        rule.onNodeWithText("Leave practice").performClick()
+        assertTrue(left)
+    }
+
+    @Test fun practiceDraftsStayInPractice() {
+        UiStore(app).setDraft(GROUP, "mine")
+        UiStore(app, practice = true).setDraft(GROUP, "pretend")
+        assertEquals("mine", UiStore(app).draft(GROUP))
+        UiStore(app, practice = true).clearDrafts()
+        assertEquals("mine", UiStore(app).draft(GROUP))
+        UiStore(app).clearDrafts()
+    }
 }

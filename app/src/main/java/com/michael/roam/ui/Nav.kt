@@ -23,6 +23,9 @@ sealed interface Route {
     data object Settings : Route
     data object OfflineMaps : Route
     data object About : Route
+    data object CheckIn : Route
+    data object Apart : Route
+    data object Range : Route
 
     fun encode(): String = when (this) {
         Messages -> "messages"
@@ -39,6 +42,9 @@ sealed interface Route {
         Settings -> "settings"
         OfflineMaps -> "offlineMaps"
         About -> "about"
+        CheckIn -> "checkIn"
+        Apart -> "apart"
+        Range -> "range"
     }
 
     companion object {
@@ -64,6 +70,9 @@ sealed interface Route {
                 "settings" -> Settings
                 "offlineMaps" -> OfflineMaps
                 "about" -> About
+                "checkIn" -> CheckIn
+                "apart" -> Apart
+                "range" -> Range
                 else -> null
             }
         }

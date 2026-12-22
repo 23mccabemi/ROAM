@@ -35,8 +35,9 @@ class MapCamera internal constructor(private val prefs: SharedPreferences?, priv
 
     /** Asked for before the map was ready. Later requests replace earlier ones. */
     private var pending: ((MapCamera) -> View?)? = null
-    /** Where a running animation will end, so that a second move keeps the zoom the first one asked for. */
-    private var headingFor: Double? = null
+    /** Where a running animation will end, so that a second move keeps what the first one asked for. */
+    private var headingFor: View? = null
+    private var turning = false
     private var lastWrite = 0L
 
     fun goTo(point: GeoPoint, zoom: Double = 15.0) {
@@ -63,13 +64,13 @@ class MapCamera internal constructor(private val prefs: SharedPreferences?, priv
     internal fun north() {
         val now = map?.cameraPosition ?: return
         val target = now.target ?: return
-        move(View(GeoPoint(target.latitude, target.longitude), headingFor ?: now.zoom), animate = true, turn = true)
+        move(View(GeoPoint(target.latitude, target.longitude), headingFor?.zoom ?: now.zoom), animate = true, turn = true)
     }
 
     /** For following: keeps the zoom. */
     internal fun recenter(point: GeoPoint) {
         val m = map ?: return
-        move(View(point, headingFor ?: m.cameraPosition.zoom), animate = true, turn = false)
+        move(View(point, headingFor?.zoom ?: m.cameraPosition.zoom), animate = true, turn = false)
     }
 
     internal val ready get() = map != null
@@ -107,9 +108,11 @@ class MapCamera internal constructor(private val prefs: SharedPreferences?, priv
         if (next.contentEquals(padding)) return
         padding = next
         val m = map ?: return
+        // Someone was tapped, and their card is sliding up while the map is on its way to them. It still has to get there.
+        headingFor?.let { return move(it, animate = true, turn = turning) }
         val now = m.cameraPosition
         val target = now.target ?: return
-        move(View(GeoPoint(target.latitude, target.longitude), headingFor ?: now.zoom), animate = false, turn = false)
+        move(View(GeoPoint(target.latitude, target.longitude), now.zoom), animate = false, turn = false)
     }
 
     internal fun moved(force: Boolean = false) {
@@ -143,7 +146,8 @@ class MapCamera internal constructor(private val prefs: SharedPreferences?, priv
             .build()
         val update = CameraUpdateFactory.newCameraPosition(to)
         if (animate) {
-            headingFor = v.zoom
+            headingFor = v
+            turning = turn
             m.easeCamera(update, 450)
         } else m.moveCamera(update)
     }

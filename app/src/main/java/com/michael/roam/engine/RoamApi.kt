@@ -31,6 +31,11 @@ interface RoamApi {
     val samePerson: StateFlow<Pair<Member, Member>?>
     /** The radio has just sent something from this phone: the person it's for, or [GROUP]. Only for the map's animation. */
     val sent: SharedFlow<ThreadId>
+    /** The Find screen's progress. Null when it's closed. */
+    val finding: StateFlow<Finding?>
+    val checkIn: StateFlow<CheckIn?>
+    /** The range log. */
+    val reach: StateFlow<List<ReachCell>>
     /** Short confirmations and errors for a snackbar. */
     val notices: SharedFlow<String>
 
@@ -86,6 +91,14 @@ interface RoamApi {
     fun stopLight()
     /** Answers [lightRequest]. No also ends a light that's on. */
     fun answerLight(yes: Boolean)
+    /** The Find screen is open on this person and in front, or null when it isn't. */
+    fun setFinding(node: NodeNum?)
+    /** Asks everyone, or asks again when mine is still open. */
+    fun startCheckIn()
+    fun answerCheckIn(ok: Boolean)
+    /** Takes it off this phone only. */
+    fun closeCheckIn()
+    fun clearReach()
     fun mergeMembers(old: NodeNum, new: NodeNum)
     fun dismissSamePerson()
     fun removeMember(node: NodeNum)

@@ -593,4 +593,129 @@ class RoamEngineTest {
         assertTrue(GROUP in heard { ana.engine.startSos() })
         watching.cancel()
     }
+
+    private fun asks(p: Phone) = p.radio.sent(Port.PRIVATE).count { RoamPacket.decode(it.payload) == RoamPacket.AskLocation }
+
+    /** So each radio knows the other's key. */
+    private fun keys() {
+        ana.radio.emit(RadioEvent.NodeKnown(bo.radio.node, "Bo", "Bo", true, null, 0, null, null))
+        bo.radio.emit(RadioEvent.NodeKnown(ana.radio.node, "Ana", "Ana", true, null, 0, null, null))
+        bo.engine.setStatus("hi"); time.advance(10 * SECOND)
+    }
+
+    @Test fun `finding someone keeps their position fresh only while it's needed`() {
+        crew(); keys()
+        ana.at(34.0, -77.0); time.advance(2 * MINUTE); clear()
+        bo.engine.setFinding(ana.radio.node); time.settle()
+        assertEquals(1, asks(bo))
+        assertEquals(FindStep.ASKING, bo.engine.finding.value?.step)
+        assertNull("the ping counter belongs to asking everyone", bo.engine.request.value)
+        time.advance(10 * SECOND)
+        assertEquals(1, ana.radio.sent(Port.POSITION).size)
+        time.advance(3 * MINUTE)
+        assertEquals("standing still", FindStep.STILL, bo.engine.finding.value?.step)
+        assertEquals(1, asks(bo))
+        // Bo starts walking.
+        bo.at(34.01, -77.0); bo.at(34.011, -77.0); time.advance(6 * SECOND)
+        assertEquals(2, asks(bo))
+        bo.engine.setFinding(null); time.settle(); clear()
+        bo.at(34.02, -77.0); time.advance(5 * MINUTE)
+        assertEquals(0, asks(bo)); assertNull(bo.engine.finding.value)
+    }
+
+    @Test fun `finding doesn't get past the other person's switch`() {
+        crew(); keys()
+        ana.at(34.0, -77.0); time.advance(MINUTE)
+        ana.engine.setSharing(false); time.settle(); clear()
+        bo.engine.setFinding(ana.radio.node); time.advance(20 * MINUTE)
+        assertEquals(0, ana.radio.sent(Port.POSITION).size)
+        assertEquals(FindStep.NO_ANSWER, bo.engine.finding.value?.step)
+        assertTrue("${asks(bo)}", asks(bo) in 3..6)
+        bo.radio.down(); time.advance(6 * SECOND)
+        assertEquals(FindStep.STUCK, bo.engine.finding.value?.step)
+    }
+
+    @Test fun `someone on the move is known as such`() {
+        crew()
+        ana.at(34.0, -77.0); time.advance(MINUTE)
+        ana.at(34.0008, -77.0); time.advance(MINUTE)
+        assertTrue(bo.engine.members.value.single().moving)
+        time.advance(20 * MINUTE)
+        ana.at(34.0008, -77.0); time.advance(16 * MINUTE)
+        assertFalse(bo.engine.members.value.single().moving)
+    }
+
+    @Test fun `everyone OK, asked and answered once each`() {
+        crew(); clear()
+        ana.engine.startCheckIn(); time.settle()
+        assertEquals("no text when everyone has ROAM", 0, ana.radio.sent(Port.TEXT).size)
+        assertEquals("Ana", bo.engine.checkIn.value?.byName)
+        assertEquals(1, bo.alerts.asks.filterNotNull().size)
+        bo.engine.answerCheckIn(true); bo.engine.answerCheckIn(true); time.settle()
+        assertEquals(1, bo.radio.sent(Port.PRIVATE).size)
+        assertTrue(bo.engine.checkIn.value!!.answerSent)
+        assertEquals(true, ana.engine.checkIn.value?.answers?.get(bo.radio.node)?.ok)
+        ana.engine.startCheckIn(); time.settle()
+        assertEquals("too soon to ask again", 1, ana.radio.sent(Port.PRIVATE).size)
+        time.advance(6 * MINUTE); ana.engine.startCheckIn(); time.settle()
+        assertEquals("already answered, so not bothered again", 1, bo.alerts.asks.filterNotNull().size)
+        ana.restart()
+        assertEquals(1, ana.engine.checkIn.value?.answers?.size)
+        time.advance(3 * HOUR)
+        assertNull(ana.engine.checkIn.value)
+        assertEquals("no alarm for silence or answers", 0, ana.alerts.notes.size)
+    }
+
+    @Test fun `an answer waits for the radio, and a hand is asked for out loud`() {
+        crew()
+        ana.engine.startCheckIn(); time.settle()
+        bo.radio.down(); time.settle(); clear()
+        bo.engine.answerCheckIn(false); time.advance(MINUTE)
+        assertEquals(0, bo.radio.sent.size); assertFalse(bo.engine.checkIn.value!!.answerSent)
+        bo.radio.up(); time.advance(10 * SECOND)
+        assertEquals(false, ana.engine.checkIn.value?.answers?.get(bo.radio.node)?.ok)
+        assertEquals(listOf("hand:${bo.radio.node}: Bo needs a hand"), ana.alerts.notes)
+    }
+
+    @Test fun `people on the official app are asked in words and answer in words`() {
+        crew()
+        ana.receive(0xC3, Port.TEXT, "hi from the other app".toByteArray()); clear()
+        ana.engine.startCheckIn(); time.settle()
+        val text = String(ana.radio.sent(Port.TEXT).single().payload)
+        assertEquals(CheckText.ask(ana.engine.checkIn.value!!.id), text)
+        assertEquals("ROAM shows one card, not a message as well", 1, bo.alerts.asks.filterNotNull().size)
+        assertFalse(bo.texts().any { it.text == text })
+        ana.receive(0xC3, Port.TEXT, "not ok".toByteArray())
+        assertNull(ana.engine.checkIn.value!!.answers[0xC3])
+        ana.receive(0xC3, Port.TEXT, "ok!".toByteArray())
+        assertEquals(true, ana.engine.checkIn.value!!.answers[0xC3]?.ok)
+        assertEquals("ok!", ana.texts().last().text)
+    }
+
+    @Test fun `separation and range only listen`() {
+        crew()
+        ana.engine.changeSettings { it.copy(farMeters = 300, quietMinutes = 30, rangeLog = true) }
+        ana.at(34.0, -77.0); bo.at(34.0005, -77.0); time.advance(MINUTE); ana.at(34.0, -77.0)
+        assertTrue(ana.engine.reach.value.isNotEmpty())
+        clear()
+        repeat(6) { bo.at(34.006 + it * 0.0001, -77.0); ana.at(34.0, -77.0); time.advance(MINUTE) }
+        assertEquals(1, ana.alerts.notes.count { it.startsWith("far: Bo is about") })
+        bo.radio.down()
+        repeat(60) { ana.at(34.0, -77.0); time.advance(MINUTE) }
+        assertEquals(1, ana.alerts.notes.count { it == "quiet: Nothing heard from Bo for 30 min" })
+        assertEquals("a silent hour shows in the log", Reach.MIXED, ana.engine.reach.value.single().reach)
+        val sent = ana.radio.sent.filter { it.second.port != Port.POSITION }
+        assertEquals(0, sent.size)
+        assertTrue("only the usual keepalives", ana.radio.sent(Port.POSITION).size <= 6)
+        ana.restart(); assertEquals(1, ana.engine.reach.value.size)
+        ana.engine.clearReach(); time.settle()
+        assertTrue(ana.engine.reach.value.isEmpty() && ana.store.reach.isEmpty())
+    }
+
+    @Test fun `off by default`() {
+        crew()
+        ana.at(34.0, -77.0); bo.at(34.0005, -77.0); time.advance(MINUTE)
+        bo.at(35.0, -77.0); time.advance(MINUTE); bo.radio.down(); time.advance(3 * HOUR)
+        assertEquals(0, ana.alerts.notes.size); assertEquals(0, ana.engine.reach.value.size)
+    }
 }
