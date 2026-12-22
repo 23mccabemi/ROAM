@@ -23,6 +23,13 @@ class WireTest {
 
     // Writing
 
+    @Test fun `a frequency set by hand counts as custom settings`() {
+        // use_preset = true, then override_frequency = 915.5
+        val raw = byteArrayOf(0x08, 0x01, 0x75, 0x00, 0xE0.toByte(), 0x64, 0x44)
+        assertEquals(false, Wire.readLora(raw).usePreset)
+        assertEquals(true, Wire.readLora(byteArrayOf(0x08, 0x01)).usePreset)
+    }
+
     @Test fun `position matches the official bytes`() {
         assertEquals(V.position, hex(Codec.position(Fix(point, 1766000000_500, 4.5f, -12))))
     }
@@ -135,7 +142,8 @@ class WireTest {
         assertEquals("2.7.26.54e0d8d", read<FromRadio.Metadata>(V.metadata).firmware)
         assertEquals(69421L, read<FromRadio.Complete>(V.complete).nonce)
         assertEquals("Duty cycle limit exceeded.", read<FromRadio.Notification>(V.notification).text)
-        assertEquals(LoraInfo(true, 0, 3, 4, 7), Wire.readLora(read<FromRadio.Config>(V.configLora).also { assertEquals(ConfigPart.LORA, it.part) }.raw))
+        // This one has a frequency set by hand, so its preset doesn't count.
+        assertEquals(LoraInfo(false, 0, 3, 4, 7), Wire.readLora(read<FromRadio.Config>(V.configLora).also { assertEquals(ConfigPart.LORA, it.part) }.raw))
         assertEquals(V.lora, hex(read<FromRadio.Config>(V.configLora).raw))
         read<FromRadio.Config>(V.configSecurity).let { assertEquals(ConfigPart.SECURITY, it.part); assertTrue(ProtoIn(it.raw).bool(4)) }
         read<FromRadio.Queue>(V.queueStatus).let { assertEquals(0, it.res); assertEquals(0xdeadbeef, it.packetId) }
@@ -299,11 +307,4 @@ private object V {
     const val setNoLora = "CiYSIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fOgIIIA"
     const val setTwo = "ChkSEAkJCQkJCQkJCQkJCQkJCQkaBUZpcnN0CioSIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fGgZTZWNvbmQSCggBEAQ4A0AFSAE"
     const val setPublic = "CgMSAQESBAgBOAE"
-
-    @Test fun `a frequency set by hand counts as custom settings`() {
-        // use_preset = true, then override_frequency = 915.5
-        val raw = byteArrayOf(0x08, 0x01, 0x75, 0x00, 0xE0.toByte(), 0x64, 0x44)
-        assertEquals(false, Wire.readLora(raw).usePreset)
-        assertEquals(true, Wire.readLora(byteArrayOf(0x08, 0x01)).usePreset)
-    }
 }
