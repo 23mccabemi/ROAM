@@ -137,7 +137,7 @@ class BehaviorTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertFalse("startSos" in api.calls)
-        rule.onNodeWithContentDescription("SOS").performClick()
+        // Even a full hold only explains.
         rule.onNodeWithText("SOS is off in practice").assertIsDisplayed()
         rule.onNodeWithText("Leave practice").performClick()
         assertTrue(left)

@@ -141,11 +141,12 @@ class ScreensTest {
             members.value = members.value.map { if (it.node == FakeRoam.ANA) it.copy(moving = true, fix = it.fix!!.copy(timeMs = now - if (step == FindStep.NO_ANSWER) 4 * 60_000 else 22_000)) else it }
         }
         val fresh = with(FindStep.FRESH)
-        both("find_fresh") { PersonScreen(fresh, FakeRoam.ANA, {}, {}) }
+        val at = System.currentTimeMillis()
+        both("find_fresh") { CompositionLocalProvider(com.michael.roam.ui.parts.LocalNow provides at) { PersonScreen(fresh, FakeRoam.ANA, {}, {}) } }
         val asking = with(FindStep.ASKING)
         shot("find_asking", ThemeChoice.DARK) { PersonScreen(asking, FakeRoam.ANA, {}, {}) }
         val none = with(FindStep.NO_ANSWER)
-        shot("find_no_answer", ThemeChoice.DARK) { PersonScreen(none, FakeRoam.ANA, {}, {}) }
+        shot("find_no_answer", ThemeChoice.DARK) { CompositionLocalProvider(com.michael.roam.ui.parts.LocalNow provides at) { PersonScreen(none, FakeRoam.ANA, {}, {}) } }
         shot("find_no_answer_small_font20", small = true, font = 2f) { PersonScreen(none, FakeRoam.ANA, {}, {}) }
         val stuck = with(FindStep.STUCK, "The radio isn't in reach.")
         shot("find_stuck") { PersonScreen(stuck, FakeRoam.ANA, {}, {}) }

@@ -69,7 +69,7 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
         }
     }) {
         WhereBlock(me, fix, settings.units, m.name, now, closely = true, moving = m.moving)
-        finding?.takeIf { it.node == node }?.let { FindRow(it, m.name) }
+        finding?.takeIf { it.node == node }?.let { FindRow(it, m.name.trim().substringBefore(' ').ifEmpty { "they" }) }
 
         CardGroup {
             Line("Last seen", value = if (m.lastHeardMs > 0) age(m.lastHeardMs, now) else "Not yet")
@@ -177,7 +177,7 @@ fun WhereBlock(
                 },
                 style = MaterialTheme.typography.titleLarge, color = ink, textAlign = TextAlign.Center,
             )
-            if (fix != null) Text("Updated ${if (closely && now - fix.timeMs < 60_000) ageClosely(fix.timeMs, now) else fixWords(fix, moving, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.padding(top = 4.dp))
+            if (fix != null) Text("Updated ${if (closely && now - fix.timeMs < 60_000) ageClosely(fix.timeMs, now) else fixWords(fix, moving, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

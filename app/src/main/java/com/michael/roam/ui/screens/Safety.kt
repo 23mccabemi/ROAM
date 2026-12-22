@@ -172,7 +172,7 @@ private fun Dot(color: Int, filled: Boolean) {
 fun PracticeStrip(onLeave: () -> Unit) {
     val c = LocalRoamColors.current
     Row(
-        Modifier.fillMaxWidth().background(c.action).statusBarsPadding().heightIn(min = 48.dp).padding(start = Gutter, end = 8.dp),
+        Modifier.fillMaxWidth().background(c.action).statusBarsPadding().heightIn(min = 48.dp).padding(start = Gutter, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Outlined.School, contentDescription = null, tint = c.onAction, modifier = Modifier.size(20.dp))
