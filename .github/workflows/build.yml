@@ -32,6 +32,7 @@ jobs:
       # Tests gate the release: a build that fails them never reaches a phone.
       - name: Compile, test and draw every screen
         id: test
+        timeout-minutes: 14
         run: |
           set -o pipefail
           ./gradlew testDebugUnitTest assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
@@ -69,6 +70,7 @@ jobs:
 
       - name: Smoke test on an emulator
         id: smoke
+        timeout-minutes: 12
         if: steps.test.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
