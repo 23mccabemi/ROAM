@@ -108,7 +108,7 @@ fun SosFab(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit, modifier: Modif
     // Measured in dp, so the letters stay inside the circle at any text size.
     val letters = with(LocalDensity.current) { 16.dp.toSp() }
     Box(
-        modifier.size(56.dp).shadow(6.dp, CircleShape).background(MaterialTheme.colorScheme.surface)
+        modifier.size(56.dp).shadow(6.dp, CircleShape).background(LocalRoamColors.current.floating)
             .drawBehind {
                 val top = size.height * (1f - hold.progress)
                 drawRect(c.sos, topLeft = Offset(0f, top), size = Size(size.width, size.height - top))

@@ -80,7 +80,7 @@ internal fun BubbleLayer(
             BubbleColors(
                 dark, IntArray(MemberPalette.size) { MemberPalette[it].toArgb() }, good = roam.good.toArgb(),
                 caution = if (dark) roam.caution.toArgb() else 0xFFE09A1A.toInt(), quiet = if (dark) 0xFF8A8A93.toInt() else 0xFF9A9AA3.toInt(),
-                sos = roam.sos.toArgb(), onSos = roam.onSos.toArgb(), ground = if (dark) 0xFF1B1B1F.toInt() else 0xFFF1F2F3.toInt(),
+                sos = roam.sos.toArgb(), onSos = roam.onSos.toArgb(), ground = if (dark) 0xFF151517.toInt() else 0xFFF1F2F3.toInt(),
             ),
             density.fontScale,
         )

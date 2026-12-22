@@ -567,7 +567,7 @@ private fun Composer(
                 },
                 enabled = text.isNotBlank() && fits, shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = c.primary, contentColor = c.onPrimary,
+                    containerColor = LocalRoamColors.current.action, contentColor = LocalRoamColors.current.onAction,
                     disabledContainerColor = c.surfaceContainerHigh, disabledContentColor = c.onSurfaceVariant,
                 ),
                 modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).size(48.dp),

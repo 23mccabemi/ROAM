@@ -30,8 +30,8 @@ import kotlin.random.Random
 @Composable
 fun NameStep(api: RoamApi) {
     var name by rememberSaveable { mutableStateOf("") }
-    // Random, so a group that sets up together doesn't end up all one color.
-    val go = { if (name.isNotBlank()) api.setProfile(name.trim(), Random.nextInt(MemberPalette.size)) }
+    // Random, so a group that sets up together doesn't end up all one color. The last two are dull, so they're only given by choice.
+    val go = { if (name.isNotBlank()) api.setProfile(name.trim(), Random.nextInt(MemberPalette.size - 2)) }
     Page("What's your name?", null, bottom = { MainButton("Continue", enabled = name.isNotBlank(), onClick = go) }) {
         Body("Your group sees it on the map and next to your messages.")
         Entry(name, { name = fitBytes(it, MAX_PERSON_NAME_BYTES) }, "Name", go)

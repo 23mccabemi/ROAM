@@ -3,10 +3,12 @@ package com.michael.roam.ui.parts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -23,7 +25,7 @@ fun Qr(text: String, modifier: Modifier = Modifier) {
     val bits = remember(text) {
         runCatching { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)) }.getOrNull()
     }
-    Canvas(modifier.aspectRatio(1f).background(Color.White).padding(20.dp).semantics { contentDescription = "Invite code to scan" }) {
+    Canvas(modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(20.dp).semantics { contentDescription = "Invite code to scan" }) {
         if (bits == null) return@Canvas
         // Whole pixels per square, so no hairline gaps appear between them.
         val cell = (size.width / bits.width).toInt().coerceAtLeast(1).toFloat()

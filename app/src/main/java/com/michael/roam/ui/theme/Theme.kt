@@ -42,9 +42,9 @@ private val Dark = darkColorScheme(
     primary = Color(0xFFA994FA), onPrimary = Color(0xFF1F1446),
     primaryContainer = Color(0xFF38306A), onPrimaryContainer = Color(0xFFE6DFFF),
     secondary = Color(0xFFB9B9C2), onSecondary = Color(0xFF25252A),
-    secondaryContainer = Color(0xFF2E2E34), onSecondaryContainer = Color(0xFFEDEDF0),
+    secondaryContainer = Color(0xFF313138), onSecondaryContainer = Color(0xFFEDEDF0),
     background = Color(0xFF131316), onBackground = Color(0xFFEDEDF0),
-    surface = Color(0xFF1C1C20), onSurface = Color(0xFFEDEDF0),
+    surface = Color(0xFF1F1F23), onSurface = Color(0xFFEDEDF0),
     surfaceVariant = Color(0xFF2A2A2F), onSurfaceVariant = Color(0xFFA3A3AD),
     surfaceContainerLowest = Color(0xFF0F0F11), surfaceContainerLow = Color(0xFF18181B), surfaceContainer = Color(0xFF1F1F23),
     surfaceContainerHigh = Color(0xFF28282D), surfaceContainerHighest = Color(0xFF323238),
@@ -60,6 +60,10 @@ data class RoamColors(
     val caution: Color, val cautionContainer: Color, val onCautionContainer: Color,
     /** Heard lately, connected. */
     val good: Color,
+    /** Filled buttons and badges. Deeper than primary, which has to be light enough to read as text. */
+    val action: Color, val onAction: Color,
+    /** Controls that float over the map. */
+    val floating: Color,
     val bubbleMine: Color, val onBubbleMine: Color, val bubbleTheirs: Color,
     val dark: Boolean,
 )
@@ -67,12 +71,12 @@ data class RoamColors(
 private val LightExtra = RoamColors(
     sos = Color(0xFFD63B3B), onSos = Color.White, sosText = Color(0xFFC93A3A),
     caution = Color(0xFFA86400), cautionContainer = Color(0xFFFFF3DC), onCautionContainer = Color(0xFF5A3A00),
-    good = Color(0xFF2E9E62), bubbleMine = Color(0xFFE4DCFD), onBubbleMine = Color(0xFF1F1740), bubbleTheirs = Color.White, dark = false,
+    good = Color(0xFF2E9E62), action = Color(0xFF6A4FD8), onAction = Color.White, floating = Color.White, bubbleMine = Color(0xFFE4DCFD), onBubbleMine = Color(0xFF1F1740), bubbleTheirs = Color.White, dark = false,
 )
 private val DarkExtra = RoamColors(
     sos = Color(0xFFD94848), onSos = Color.White, sosText = Color(0xFFFF8078),
     caution = Color(0xFFF0B95B), cautionContainer = Color(0xFF3A301C), onCautionContainer = Color(0xFFFFE6B8),
-    good = Color(0xFF4CC38A), bubbleMine = Color(0xFF453B80), onBubbleMine = Color(0xFFF3F0FF), bubbleTheirs = Color(0xFF26262B), dark = true,
+    good = Color(0xFF4CC38A), action = Color(0xFF6F55D6), onAction = Color.White, floating = Color(0xFF2A2A2F), bubbleMine = Color(0xFF453B80), onBubbleMine = Color(0xFFF3F0FF), bubbleTheirs = Color(0xFF26262B), dark = true,
 )
 
 val LocalRoamColors = staticCompositionLocalOf { LightExtra }

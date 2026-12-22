@@ -326,7 +326,7 @@ private fun Tabs(current: Tab, api: RoamApi, onPick: (Tab) -> Unit) {
                 selected = t == current, onClick = { onPick(t) },
                 icon = {
                     BadgedBox(badge = {
-                        if (t == Tab.CHAT && unread > 0) Badge(containerColor = c.primary, contentColor = c.onPrimary) { Text(if (unread > 99) "99+" else "$unread") }
+                        if (t == Tab.CHAT && unread > 0) Badge(containerColor = LocalRoamColors.current.action, contentColor = LocalRoamColors.current.onAction) { Text(if (unread > 99) "99+" else "$unread") }
                     }) { Icon(if (t == current) t.on else t.icon, contentDescription = null) }
                 },
                 label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },

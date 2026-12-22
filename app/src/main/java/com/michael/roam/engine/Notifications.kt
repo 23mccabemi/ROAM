@@ -71,7 +71,7 @@ class Notifications(private val context: Context) : Alerts {
         try { manager.notify(tag, ID, notification) } catch (e: RuntimeException) { Log.e("ROAM", "Couldn't notify", e) }
     }
 
-    private fun base(channel: String, target: String) = NotificationCompat.Builder(context, channel)
+    private fun base(channel: String, target: String) = NotificationCompat.Builder(context, channel).setColor(0xFF6A4FD8.toInt())
         .setSmallIcon(icon(context))
         .setContentIntent(open(context, target))
         .setAutoCancel(true)
@@ -228,7 +228,7 @@ class Notifications(private val context: Context) : Alerts {
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             manager.notify(
                 NOT_LISTENING, ID,
-                NotificationCompat.Builder(context, LINK)
+                NotificationCompat.Builder(context, LINK).setColor(0xFF6A4FD8.toInt())
                     .setSmallIcon(icon(context))
                     .setContentTitle("ROAM isn't listening")
                     .setContentText("Open ROAM to connect to your radio again.")

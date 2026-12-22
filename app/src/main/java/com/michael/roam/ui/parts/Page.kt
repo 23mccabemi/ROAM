@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.michael.roam.ui.initials
+import com.michael.roam.ui.theme.LocalRoamColors
 import com.michael.roam.ui.theme.memberColor
 import com.michael.roam.ui.theme.redNight
 
@@ -206,7 +208,7 @@ fun SwitchLine(title: String, detail: String?, on: Boolean, onChange: (Boolean) 
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = on, onCheckedChange = null)
+        Switch(checked = on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = LocalRoamColors.current.action, checkedThumbColor = Color.White))
     }
 }
 
@@ -217,6 +219,7 @@ fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = LocalRoamColors.current.action, contentColor = LocalRoamColors.current.onAction),
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }

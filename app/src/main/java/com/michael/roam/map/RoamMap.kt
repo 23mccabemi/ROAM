@@ -277,7 +277,7 @@ internal fun BaseMapView(
 private fun options(context: Context, dark: Boolean, rotate: Boolean) = MapLibreMapOptions.createFromAttributes(context)
     // Drawn with the rest of the screen, so the red night filter covers it too.
     .textureMode(true)
-    .foregroundLoadColor(if (dark) 0xFF1B1B1F.toInt() else 0xFFF1F2F3.toInt())
+    .foregroundLoadColor(if (dark) 0xFF151517.toInt() else 0xFFF1F2F3.toInt())
     .logoEnabled(false)
     // The credit is a line of our own, see CreditLine.
     .attributionEnabled(false)

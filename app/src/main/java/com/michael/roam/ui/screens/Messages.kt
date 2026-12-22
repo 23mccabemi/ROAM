@@ -60,6 +60,7 @@ import com.michael.roam.ui.UiStore
 import com.michael.roam.ui.initials
 import com.michael.roam.ui.isEvent
 import com.michael.roam.ui.listTime
+import com.michael.roam.ui.theme.LocalRoamColors
 import com.michael.roam.ui.parts.*
 import com.michael.roam.ui.preview
 
@@ -136,10 +137,10 @@ private fun ThreadLine(t: Thread, member: Member?, draft: String, onClick: () ->
                 )
                 if (t.muted) Icon(Icons.Outlined.NotificationsOff, contentDescription = "Muted", tint = quiet, modifier = Modifier.padding(start = 4.dp).size(18.dp))
                 if (unread) Box(
-                    Modifier.padding(start = 4.dp).heightIn(min = 22.dp).widthIn(min = 22.dp).clip(CircleShape).background(c.primary).padding(horizontal = 6.dp, vertical = 2.dp)
+                    Modifier.padding(start = 4.dp).heightIn(min = 22.dp).widthIn(min = 22.dp).clip(CircleShape).background(LocalRoamColors.current.action).padding(horizontal = 6.dp, vertical = 2.dp)
                         .clearAndSetSemantics { contentDescription = "${t.unread} unread" },
                     contentAlignment = Alignment.Center,
-                ) { Text(if (t.unread > 99) "99+" else "${t.unread}", style = MaterialTheme.typography.labelSmall, color = c.onPrimary, maxLines = 1) }
+                ) { Text(if (t.unread > 99) "99+" else "${t.unread}", style = MaterialTheme.typography.labelSmall, color = LocalRoamColors.current.onAction, maxLines = 1) }
             }
         }
     }
@@ -151,11 +152,11 @@ internal fun GroupAvatar(name: String, size: Dp) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.size(size).clearAndSetSemantics {}) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(c.primaryContainer), contentAlignment = Alignment.Center) {
-            Text(initials(name), color = c.onPrimaryContainer, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(LocalDensity.current) { (size * 0.36f).toSp() }))
+            Text(initials(name), color = LocalRoamColors.current.onActionContainer, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(LocalDensity.current) { (size * 0.36f).toSp() }))
         }
         Box(
-            Modifier.align(Alignment.BottomEnd).size(size * 0.42f).clip(CircleShape).background(c.background).padding(2.dp).clip(CircleShape).background(c.primary),
+            Modifier.align(Alignment.BottomEnd).size(size * 0.42f).clip(CircleShape).background(c.background).padding(2.dp).clip(CircleShape).background(LocalRoamColors.current.action),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Group, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(size * 0.26f)) }
+        ) { Icon(Icons.Outlined.Group, contentDescription = null, tint = LocalRoamColors.current.onAction, modifier = Modifier.size(size * 0.26f)) }
     }
 }

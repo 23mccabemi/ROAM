@@ -16,5 +16,5 @@ Android app (Kotlin, Compose) for groups off-grid, over Meshtastic LoRa radios. 
 5. Don't copy code from Meshtastic (GPLv3; ROAM is MIT). Check field numbers against the official protobufs and add a vector to `WireTest`.
 
 ## Style
-- Clean and quiet: the map leads, one accent colour, red only for SOS. No gradients, glows, cards in cards, or emoji as icons.
+- Follow docs/DESIGN.md: familiar, calm, dark by default, three tabs, people bring the colour. Michael rejected a stark, wordy "field instrument" look. No glows, gradients or emoji as icons.
 - Plain, short sentences in the interface and docs. No em dashes.

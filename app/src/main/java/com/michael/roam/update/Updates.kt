@@ -452,7 +452,7 @@ object Updates {
         if (!manager.areNotificationsEnabled()) return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
         val text = r.notes.lineSequence().firstOrNull { it.isNotBlank() } ?: "Open ROAM to install it."
-        val note = NotificationCompat.Builder(c, CHANNEL)
+        val note = NotificationCompat.Builder(c, CHANNEL).setColor(0xFF6A4FD8.toInt())
             .setSmallIcon(Notifications.icon(c))
             .setContentTitle("ROAM ${r.version} is ready to install")
             .setContentText(text)

@@ -209,7 +209,8 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 GroupPill(crew?.name.orEmpty(), Modifier.weight(1f, fill = false)) { open(Route.Group) }
                 Spacer(Modifier.width(8.dp))
-                RadioPill(radio) { open(Route.Radio) }
+                // The card below already says it when something is wrong with the radio.
+                if (radio.state == LinkState.READY || radio.state == LinkState.CONNECTING || radio.state == LinkState.SYNCING || !location.granted) RadioPill(radio) { open(Route.Radio) }
             }
             HomeNotice(api, me, members, threads, location, store, open)
             Surface(shape = MaterialTheme.shapes.large, shadowElevation = 3.dp, color = MaterialTheme.colorScheme.surface) { slots.updateBanner(Modifier.fillMaxWidth()) }
@@ -238,14 +239,14 @@ fun HomeScreen(
 private fun MapButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick, shape = CircleShape, color = c.surface, contentColor = if (active) c.primary else c.onSurface, shadowElevation = 4.dp,
+        onClick = onClick, shape = CircleShape, color = LocalRoamColors.current.floating, contentColor = if (active) c.primary else c.onSurface, shadowElevation = 4.dp,
         modifier = Modifier.size(48.dp).semantics { contentDescription = label },
     ) { Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp)) } }
 }
 
 @Composable
 private fun GroupPill(name: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = modifier.heightIn(min = 48.dp)) {
+    Surface(onClick = onClick, shape = CircleShape, color = LocalRoamColors.current.floating, shadowElevation = 4.dp, modifier = modifier.heightIn(min = 48.dp)) {
         Row(Modifier.padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OneLine(name.ifBlank { "Your group" }, MaterialTheme.typography.titleMedium, Modifier.weight(1f, fill = false))
             Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
@@ -266,7 +267,7 @@ private fun RadioPill(radio: RadioStatus, onClick: () -> Unit) {
         else -> "Offline"
     }
     Surface(
-        onClick = onClick, shape = CircleShape, color = c.surface, shadowElevation = 4.dp,
+        onClick = onClick, shape = CircleShape, color = roam.floating, shadowElevation = 4.dp,
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (ready) "Radio connected, battery $words" else "Radio: $words" },
     ) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -339,7 +340,7 @@ private fun Stat(icon: ImageVector, text: String, words: String, warn: Boolean) 
 @Composable
 private fun PillButton(text: String, icon: ImageVector, modifier: Modifier, main: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = CircleShape, color = if (main) c.primary else c.secondaryContainer, contentColor = if (main) c.onPrimary else c.onSecondaryContainer, modifier = modifier.heightIn(min = 52.dp)) {
+    Surface(onClick = onClick, shape = CircleShape, color = if (main) LocalRoamColors.current.action else c.secondaryContainer, contentColor = if (main) LocalRoamColors.current.onAction else c.onSecondaryContainer, modifier = modifier.heightIn(min = 52.dp)) {
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (!largeText()) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
             OneLine(text, MaterialTheme.typography.titleMedium)
@@ -399,7 +400,7 @@ private fun HomeNotice(api: RoamApi, me: Me, members: List<Member>, threads: Lis
 private fun NoticeCard(title: String, detail: String?, action: String, onAction: () -> Unit, other: String? = null, onOther: () -> Unit = {}) {
     val stacked = largeText() || other != null
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.large, color = LocalRoamColors.current.floating, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = if (stacked) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
@@ -451,7 +452,7 @@ private fun PeopleSheet(
                 if (members.isNotEmpty()) ActionChip(if (r != null) "${r.answered.size} of ${r.asked} replied" else "Ping group", Icons.Outlined.Radar, "Ask everyone for their location") {
                     if (r != null) Unit else if (radio.state == LinkState.READY) api.askEveryone() else say("Connect your radio first")
                 }
-                ActionChip(me.status.ifBlank { "Set status" }, Icons.Outlined.Mood, "My status") { open(Route.You) }
+                ActionChip(me.status.ifBlank { "Status" }, Icons.Outlined.Mood, "My status") { open(Route.You) }
                 ActionChip("Add place", Icons.Outlined.AddLocationAlt, "Add a place") { open(Route.Mark(null)) }
             }
         }
@@ -473,7 +474,7 @@ private fun PeopleSheet(
 private fun ActionChip(text: String, icon: ImageVector, words: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = CircleShape, color = c.secondaryContainer, contentColor = c.onSecondaryContainer, modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp).semantics { contentDescription = "$words. $text" }) {
-        Row(Modifier.padding(start = 14.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, end = 15.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = c.primary)
             Spacer(Modifier.width(8.dp))
             OneLine(text, MaterialTheme.typography.labelLarge)

@@ -84,9 +84,9 @@ private val Day = Ink(
 )
 
 private val Night = Ink(
-    ground = "#1b1b1f", town = "#1d1d21", wood = "#1c211e", grass = "#1d211f", park = "#1e2521", sand = "#242321", ice = "#27292c", water = "#151f26", river = "#1b2830",
-    building = "#222226", runway = "#2a2a2e", path = "#55534e", road = "#303035", edge = "#19191c", big = "#3d3d43", bigEdge = "#1b1b1f", rail = "#38383d", border = "#5c5c62",
-    text = "#c8c9cc", soft = "#8f9094", waterText = "#6d8693", halo = "#1b1b1f",
+    ground = "#151517", town = "#17171a", wood = "#1c211e", grass = "#1d211f", park = "#1e2521", sand = "#242321", ice = "#27292c", water = "#151f26", river = "#1b2830",
+    building = "#1e1e21", runway = "#2a2a2e", path = "#55534e", road = "#2c2c31", edge = "#131315", big = "#3d3d43", bigEdge = "#1b1b1f", rail = "#38383d", border = "#5c5c62",
+    text = "#c8c9cc", soft = "#8f9094", waterText = "#6d8693", halo = "#151517",
 )
 
 internal fun ink(dark: Boolean) = if (dark) Night else Day
