@@ -15,6 +15,7 @@ import com.michael.roam.model.Me
 import com.michael.roam.model.Member
 import com.michael.roam.model.NodeNum
 import com.michael.roam.model.Place
+import com.michael.roam.model.ReachCell
 import com.michael.roam.update.UpdateBanner
 import com.michael.roam.update.UpdateSection
 import com.michael.roam.model.ThreadId
@@ -46,6 +47,7 @@ data class MapScene(
     val onTapMe: () -> Unit,
     val onLongPress: (GeoPoint) -> Unit,
     val contentPadding: PaddingValues,
+    val reach: List<ReachCell> = emptyList(),
 )
 
 /** The parts that other packages own. Screenshot tests swap them, because the map is native code. */
@@ -80,6 +82,7 @@ val RealSlots = Slots(
             sos = s.sos,
             unread = s.unread,
             selected = s.selected,
+            reach = s.reach,
             sent = s.sent,
             baseMap = s.baseMap,
             dark = s.dark,

@@ -53,6 +53,8 @@ class Notifications(private val context: Context) : Alerts {
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
                 channel(MY_SOS, "Your own SOS", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) },
+                channel(CHECK_IN, "Check-ins", NotificationManager.IMPORTANCE_HIGH),
+                channel(APART, "Separation alerts", NotificationManager.IMPORTANCE_DEFAULT),
                 channel(BATTERY, "Radio battery", NotificationManager.IMPORTANCE_DEFAULT),
                 channel(LINK, "Radio link", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Shown while ROAM keeps the radio connected"
@@ -198,6 +200,33 @@ class Notifications(private val context: Context) : Alerts {
         )
     }
 
+    override fun checkIn(open: CheckIn?) {
+        if (open == null) return manager.cancel("checkIn", ID)
+        show(
+            "checkIn",
+            base(CHECK_IN, "checkIn")
+                .setContentTitle("${open.byName} asks if you're OK")
+                .setContentText("Tap to answer")
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setWhen(open.askedMs).setShowWhen(true)
+                .addAction(0, "I'm OK", PendingIntent.getService(context, 0, service(RoamService.OK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                .build()
+        )
+    }
+
+    override fun note(key: String, title: String?, text: String, target: String) {
+        if (title == null) return manager.cancel(key, ID)
+        show(
+            key,
+            base(if (key.startsWith("hand")) CHECK_IN else APART, target)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .build()
+        )
+    }
+
     override fun clearAll() {
         manager.activeNotifications.filter { it.tag != null && it.tag != "battery" }.forEach { manager.cancel(it.tag, it.id) }
         sosShown = emptySet()
@@ -212,6 +241,8 @@ class Notifications(private val context: Context) : Alerts {
         const val WARNINGS = "warnings"
         const val SOS = "sos"
         const val MY_SOS = "my_sos"
+        const val CHECK_IN = "check_in"
+        const val APART = "apart"
         const val BATTERY = "battery"
         const val LINK = "link"
         const val OPEN = "open"

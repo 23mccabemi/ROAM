@@ -26,6 +26,11 @@ Native Android (Kotlin, Jetpack Compose), one module. ROAM works with nodes runn
 11. **The sender's number proves nothing.** Only packets on the crew channel, or encrypted with a known member's own key and addressed to this phone, are read. Private messages from anyone else are ignored.
 12. **An SOS counts as sent when the radio accepts it**, not when it's queued. If it's refused, or there's no region, radio or crew channel, the SOS says why. It repeats every 30 seconds until relayed or seen, then every 2 minutes for an hour, and says so when it stops.
 13. **The service comes back by itself** after a phone restart or an update, with the radio only. Android allows location once the app has been opened. If Android refuses the service, a quiet notification says ROAM isn't listening.
+14. **Find asks only while it helps.** With the Find screen in front, ROAM asks that one person for their position: at once, then at most every 45 seconds, and only while either of the two is moving. Without an answer the gap doubles, up to 8 minutes. The other phone answers under the same rules as always, so its sharing switch and its one answer per 30 seconds still hold.
+15. **"Moving" is worked out by the receiver** from the last two positions and their errors. Nothing is added to a packet for it. A moving person's position counts as old after 6 minutes instead of 30.
+16. **Separation alerts and the range log only listen.** An alert needs positions that prove the distance with both errors counted in, someone who was near before, and 20 seconds of it. "Quiet" counts from when this radio could last hear the group, so a radio left behind doesn't make everyone else quiet. The range log keeps 25 m squares on this phone, at most 3,000, and is wiped with the group.
+17. **Practice mode is a second `RoamApi`** (`PracticeRoam`) that is given no radio, no storage and no notifications. It only reads the phone's own position and compass. `RoamApp.engine` stays the user's own, so the service, its alarms and its messages carry on. An incoming SOS or a tapped notification ends practice. There is no practice SOS: someone who needs help must never end up in a pretend one.
+18. **No answer is never shown as trouble.** A check-in says "No answer yet" and when that person was last heard, because out of range and in a pocket look the same.
 
 ## ROAM packets (port 256)
 
@@ -36,6 +41,12 @@ Native Android (Kotlin, Jetpack Compose), one module. ROAM works with nodes runn
 | 1 Profile | userId u64, color u8, phoneBattery u8 (255 = unknown), nameLen u8, name UTF-8 (max 24 bytes), status UTF-8 (max 60 bytes) | On joining, on change, and in answer to a location request, at most every 30 minutes unless changed |
 | 2 Location request | none | When someone taps "Ask for location" |
 | 3 SOS seen | sosNode u32, flags u8 (1 = on my way) | When a person opens an SOS or says they're coming |
+| 4 Everyone OK? | id u16 (1 to 4095) | When someone taps "Ask everyone", at most every 5 minutes. Asking again repeats the id |
+| 5 Check-in answer | id u16, flags u8 (1 = OK, 0 = needs a hand) | When a person taps an answer. Goes to the whole group, so everyone sees it |
+
+Types 6 to 9 are free. 10 and 11 are taken by close-range finding.
+
+Check-in text (port 1), for phones without ROAM: `Everyone OK? Reply OK if you are. #<id>`, with the id as three hex digits. It's sent along with type 4 only when the group has someone who never sent a ROAM profile, was heard in the last day and hasn't answered. ROAM reads it as the same question, so nobody is asked twice. From people without ROAM, a plain "ok" or "yes" counts as an answer. Anything else stays an ordinary message.
 
 SOS text (port 11): `SOS <name> <lat>,<lon> #<call> \u0007`, or `SOS <name> no location yet #<call> \u0007`. Safe: `SAFE <name>`. `<call>` is three hex digits, the same for every repeat of one SOS and different for the next, so closing one never hides a new one. An alert without it still counts as an SOS.
 

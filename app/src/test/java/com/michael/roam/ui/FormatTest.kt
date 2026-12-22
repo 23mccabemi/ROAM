@@ -220,4 +220,15 @@ class FormatTest {
         assertEquals(listOf(3L, 2, 4, 1), byDistance(list, Fix(here, now)).map { it.node })
         assertEquals(listOf(4L, 1, 2, 3), byDistance(list, null).map { it.node })
     }
+
+    @Test fun agesOfSomeoneFollowed() {
+        val now = 1_790_000_000_000L
+        assertEquals("just now", ageClosely(now - 4_000, now))
+        assertEquals("20 sec ago", ageClosely(now - 27_000, now))
+        assertEquals("3 min ago", ageClosely(now - 3 * 60_000, now))
+        val fix = com.michael.roam.model.Fix(com.michael.roam.model.GeoPoint(34.0, -77.0), now - 4 * 60_000)
+        assertEquals("4 min ago, while moving", fixWords(fix, true, now))
+        assertEquals("4 min ago", fixWords(fix, false, now))
+        assertEquals("just now", fixWords(fix.copy(timeMs = now), true, now))
+    }
 }

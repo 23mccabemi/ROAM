@@ -49,6 +49,7 @@ class RoamService : Service() {
                 engine.markRead(thread)
             }
             SILENCE -> engine.silenceSos(intent.getLongExtra(NODE, 0))
+            OK -> engine.answerCheckIn(true)
             COMING -> engine.respondToSos(intent.getLongExtra(NODE, 0))
         }
         // Null: the system brought the service back after killing the app. The engine decides if it's still wanted.
@@ -128,6 +129,7 @@ class RoamService : Service() {
         const val REPLY = "com.michael.roam.REPLY"
         const val SILENCE = "com.michael.roam.SILENCE"
         const val COMING = "com.michael.roam.COMING"
+        const val OK = "com.michael.roam.OK"
         const val THREAD = "thread"
         const val NODE = "node"
         const val TEXT = "text"

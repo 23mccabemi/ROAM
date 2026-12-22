@@ -29,6 +29,9 @@ class FakeRoam(
     override val mySos = MutableStateFlow<MySos?>(null)
     override val crewSos = MutableStateFlow<List<CrewSos>>(emptyList())
     override val request = MutableStateFlow<LocationRequest?>(null)
+    override val finding = MutableStateFlow<Finding?>(null)
+    override val checkIn = MutableStateFlow<CheckIn?>(null)
+    override val reach = MutableStateFlow<List<ReachCell>>(emptyList())
     override val found = MutableStateFlow<List<FoundRadio>>(emptyList())
     override val scanning = MutableStateFlow(false)
     override val samePerson = MutableStateFlow<Pair<Member, Member>?>(null)
@@ -67,6 +70,11 @@ class FakeRoam(
     override fun setMuted(thread: ThreadId, muted: Boolean) { calls += "setMuted $thread $muted" }
     override fun askLocation(node: NodeNum) { calls += "askLocation $node" }
     override fun askEveryone() { calls += "askEveryone" }
+    override fun setFinding(node: NodeNum?) { calls += "setFinding $node" }
+    override fun startCheckIn() { calls += "startCheckIn" }
+    override fun answerCheckIn(ok: Boolean) { calls += "answerCheckIn $ok"; checkIn.value = checkIn.value?.copy(myAnswer = CheckAnswer(ok, System.currentTimeMillis()), answerSent = true) }
+    override fun closeCheckIn() { calls += "closeCheckIn"; checkIn.value = null }
+    override fun clearReach() { calls += "clearReach"; reach.value = emptyList() }
     override fun mergeMembers(old: NodeNum, new: NodeNum) { calls += "merge $old $new" }
     override fun dismissSamePerson() { samePerson.value = null }
     override fun removeMember(node: NodeNum) { calls += "removeMember $node" }

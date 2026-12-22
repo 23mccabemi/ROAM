@@ -106,6 +106,16 @@ fun lastSeen(m: Member, now: Long): String = if (m.lastHeardMs > 0) "Last seen $
 
 fun peopleCount(others: Int): String = if (others == 0) "Only you so far" else "${others + 1} people"
 
+/** One line on a check-in, for lists. */
+fun checkInWords(c: CheckIn?, members: List<Member>): String {
+    if (c == null) return "Ask the whole group at once"
+    if (!c.mine && c.myAnswer == null) return "${c.byName} is asking"
+    if (!c.mine && !c.answerSent) return "Your answer is waiting for the radio"
+    val hands = members.count { c.answers[it.node]?.ok == false }
+    val ok = members.count { c.answers[it.node]?.ok == true }
+    return "$ok of ${members.size} OK" + if (hands > 0) ", $hands ${if (hands == 1) "needs" else "need"} a hand" else ""
+}
+
 /** People first by distance, then those whose position isn't known, most recently heard first. */
 fun byDistance(members: List<Member>, me: Fix?): List<Member> =
     members.sortedWith(

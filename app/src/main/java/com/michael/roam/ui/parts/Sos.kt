@@ -3,6 +3,7 @@ package com.michael.roam.ui.parts
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,7 +104,7 @@ fun Modifier.holdToSend(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit): M
 
 /** Floats over the map. Quiet until it's pressed, then fills with red from the bottom as it's held. */
 @Composable
-fun SosFab(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit, modifier: Modifier = Modifier) {
+fun SosFab(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit, modifier: Modifier = Modifier, /** False in practice: a tap still explains, and holding does nothing. */ live: Boolean = true) {
     val c = LocalRoamColors.current
     // Measured in dp, so the letters stay inside the circle at any text size.
     val letters = with(LocalDensity.current) { 16.dp.toSp() }
@@ -113,7 +114,7 @@ fun SosFab(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit, modifier: Modif
                 val top = size.height * (1f - hold.progress)
                 drawRect(c.sos, topLeft = Offset(0f, top), size = Size(size.width, size.height - top))
             }
-            .holdToSend(hold, onTap, onSend),
+            .then(if (live) Modifier.holdToSend(hold, onTap, onSend) else Modifier.clickable(role = Role.Button, onClickLabel = "open SOS", onClick = onTap).semantics { contentDescription = "SOS" }),
         contentAlignment = Alignment.Center,
     ) {
         Text(

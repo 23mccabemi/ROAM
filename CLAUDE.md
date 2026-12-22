@@ -5,7 +5,7 @@ Android app (Kotlin, Compose) for groups off-grid, over Meshtastic LoRa radios. 
 ## Building and releasing
 - Michael works from his phone. Google's and Maven's servers are often blocked in Claude's workspace, so GitHub Actions does the compiling.
 - Every push to `main` that passes tests becomes release `v2.0.<run number>`, and phones offer it as an update. The first lines of the commit message are shown as "What's new", so write them for the people using the app.
-- Logs, screenshots of every screen and the emulator run land on the `ci-logs` branch (`status.txt`, `build.log`, `screens/`, `smoke/`).
+- Logs, screenshots of every screen and the emulator run land on the `ci-logs` branch, or `ci-logs-<branch>` for side branches (`status.txt`, `build.log`, `screens/`, `smoke/`).
 - The repo is public. Never commit keys. Signing uses the `ROAM_SIGNING_KEY` secret. Never change the signing key or the application id: phones would refuse the update.
 
 ## Rules that must hold

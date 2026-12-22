@@ -133,6 +133,84 @@ class ScreensTest {
         shot("person_gone") { PersonScreen(api, 1, {}, {}) }
     }
 
+    @Test fun finding() {
+        fun with(step: FindStep, problem: String? = null) = FakeRoam.hikers().apply {
+            finding.value = Finding(FakeRoam.ANA, step, problem)
+            me.value = me.value.copy(headingDeg = 20f)
+            val now = System.currentTimeMillis()
+            members.value = members.value.map { if (it.node == FakeRoam.ANA) it.copy(moving = true, fix = it.fix!!.copy(timeMs = now - if (step == FindStep.NO_ANSWER) 4 * 60_000 else 22_000)) else it }
+        }
+        val fresh = with(FindStep.FRESH)
+        both("find_fresh") { PersonScreen(fresh, FakeRoam.ANA, {}, {}) }
+        val asking = with(FindStep.ASKING)
+        shot("find_asking", ThemeChoice.DARK) { PersonScreen(asking, FakeRoam.ANA, {}, {}) }
+        val none = with(FindStep.NO_ANSWER)
+        shot("find_no_answer", ThemeChoice.DARK) { PersonScreen(none, FakeRoam.ANA, {}, {}) }
+        shot("find_no_answer_small_font20", small = true, font = 2f) { PersonScreen(none, FakeRoam.ANA, {}, {}) }
+        val stuck = with(FindStep.STUCK, "The radio isn't in reach.")
+        shot("find_stuck") { PersonScreen(stuck, FakeRoam.ANA, {}, {}) }
+    }
+
+    private fun check(mine: Boolean, answered: Boolean = true): FakeRoam = FakeRoam.hikers().apply {
+        val now = System.currentTimeMillis()
+        val answers = if (!answered) emptyMap() else mapOf(FakeRoam.ANA to CheckAnswer(true, now - 60_000), FakeRoam.WREN to CheckAnswer(true, now - 100_000), FakeRoam.DEV to CheckAnswer(false, now - 30_000))
+        checkIn.value = if (mine) CheckIn(7, 0, "Michael", true, now - 2 * 60_000, answers) else CheckIn(7, FakeRoam.ANA, "Ana Whitfield", false, now - 60_000, mapOf(FakeRoam.ANA to CheckAnswer(true, now - 60_000)))
+    }
+
+    @Test fun checkIns() {
+        val none = FakeRoam.hikers()
+        both("check_in_start") { CheckInScreen(none, {}, {}) }
+        val mine = check(true)
+        both("check_in_mine") { CheckInScreen(mine, {}, {}) }
+        shot("check_in_mine_small_font20", small = true, font = 2f) { CheckInScreen(mine, {}, {}) }
+        val asked = check(false)
+        shot("check_in_asked", ThemeChoice.DARK) { CheckInScreen(asked, {}, {}) }
+        app("home_check_in_dark", check(false), ThemeChoice.DARK)
+        app("home_check_in_small_font20", check(false), small = true, font = 2f)
+    }
+
+    @Test fun separationAndRange() {
+        val off = FakeRoam.hikers()
+        shot("apart_off", ThemeChoice.DARK) { ApartScreen(off) {} }
+        val on = FakeRoam.hikers().apply { settings.value = settings.value.copy(farMeters = 402, quietMinutes = 30, rangeLog = true); me.value = me.value.copy(sharing = false) }
+        both("apart_on", tall = true) { ApartScreen(on) {} }
+        shot("apart_small_font20", small = true, font = 2f) { ApartScreen(on) {} }
+        on.reach.value = walked()
+        both("range_on") { RangeScreen(on) {} }
+        shot("range_off", ThemeChoice.DARK) { RangeScreen(off) {} }
+        shot("range_small_font20", small = true, font = 2f) { RangeScreen(on) {} }
+        fun logged() = FakeRoam.hikers().apply { settings.value = settings.value.copy(rangeLog = true); reach.value = walked() }
+        app("home_range_dark", logged(), ThemeChoice.DARK)
+        app("home_range_light", logged())
+    }
+
+    /** A loop that loses contact behind the marina. */
+    private fun walked(): List<ReachCell> = (0..40).map { i ->
+        val a = i / 41.0 * 2 * Math.PI
+        val p = GeoPoint(34.0490 + 0.0030 * Math.sin(a), -77.9085 + 0.0032 * Math.cos(a))
+        ReachCell(i.toLong(), p, good = if (i in 18..25) 0 else 2, none = if (i in 15..28) 1 else 0, lastMs = 0)
+    }
+
+    @Test fun practiceMode() {
+        val clock = object : com.michael.roam.engine.Clock { override fun now() = System.currentTimeMillis(); override suspend fun sleep(ms: Long) = kotlinx.coroutines.awaitCancellation() }
+        fun pretend(theme: ThemeChoice) = com.michael.roam.engine.PracticeRoam(FakeRoam.hikers().me, Settings(theme = theme), clock, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        fun whole(name: String, theme: ThemeChoice, link: String? = null, small: Boolean = false, font: Float = 1f) =
+            shot(name, theme, small, font = font, filter = false) { RoamRoot(pretend(theme), FakeSlots, link, {}, { _, _ -> }, com.michael.roam.ui.parts.Practice(true)) }
+        whole("practice_home_dark", ThemeChoice.DARK)
+        whole("practice_home_light", ThemeChoice.LIGHT)
+        whole("practice_home_small_font20", ThemeChoice.LIGHT, small = true, font = 2f)
+        whole("practice_sos", ThemeChoice.DARK, "sosSend")
+        whole("practice_settings", ThemeChoice.DARK, "settings")
+        whole("practice_group", ThemeChoice.DARK, "group")
+        shot("first_name_practice", ThemeChoice.DARK) {
+            CompositionLocalProvider(com.michael.roam.ui.parts.LocalPractice provides com.michael.roam.ui.parts.Practice(start = {})) { NameStep(FakeRoam.newUser()) }
+        }
+        val api = FakeRoam.hikers()
+        shot("settings_practice", ThemeChoice.DARK, tall = true) {
+            CompositionLocalProvider(com.michael.roam.ui.parts.LocalPractice provides com.michael.roam.ui.parts.Practice(start = {})) { SettingsScreen(api, FakeSlots, {}) }
+        }
+    }
+
     @Test fun messages() {
         val api = FakeRoam.hikers()
         both("messages") { MessagesScreen(api, store(), {}) }
@@ -266,7 +344,7 @@ val FakeSlots = Slots(
 private fun DrawnMap(s: MapScene, modifier: Modifier) {
     BubblePreview(
         modifier = modifier, me = s.me, members = s.members, places = s.places, sos = s.sos, unread = s.unread, selected = s.selected,
-        center = s.me.fix?.point ?: s.members.firstNotNullOfOrNull { it.fix }?.point ?: GeoPoint(34.05, -77.9), zoom = 14.6, dark = s.dark, contentPadding = s.contentPadding,
+        center = s.me.fix?.point ?: s.members.firstNotNullOfOrNull { it.fix }?.point ?: GeoPoint(34.05, -77.9), zoom = 14.6, dark = s.dark, contentPadding = s.contentPadding, reach = s.reach,
     )
 }
 

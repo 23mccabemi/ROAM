@@ -16,6 +16,10 @@ val LocalNow = compositionLocalOf { System.currentTimeMillis() }
 /** Dialogs are separate windows, so each has to apply the red filter itself. */
 val LocalRedNight = staticCompositionLocalOf { false }
 
+/** Practice mode: a pretend group on the same screens. [start] is null where it can't be started. */
+class Practice(val on: Boolean = false, val start: (() -> Unit)? = null, val leave: () -> Unit = {})
+val LocalPractice = staticCompositionLocalOf { Practice() }
+
 /** Holds endless animations still, because a screenshot test waits for them to finish. */
 val LocalStill = staticCompositionLocalOf { false }
 

@@ -53,6 +53,7 @@ import com.michael.roam.model.Me
 import com.michael.roam.model.Member
 import com.michael.roam.model.NodeNum
 import com.michael.roam.model.Place
+import com.michael.roam.model.ReachCell
 import com.michael.roam.model.ThreadId
 import com.michael.roam.ui.parts.Body
 import com.michael.roam.ui.parts.DialogTitle
@@ -81,6 +82,8 @@ fun RoamMap(
     /** People with a private message I haven't read. */
     unread: Set<NodeNum>,
     selected: NodeNum?,
+    /** The range log, empty when it isn't shown. */
+    reach: List<ReachCell>,
     /** Something left this phone for a person or the group. */
     sent: Flow<ThreadId>,
     baseMap: BaseMap,
@@ -170,7 +173,7 @@ fun RoamMap(
         val now = LocalNow.current
         val list = remember(me, members, places, sos, unread, selected, now) { bubbles(me, members, places, sos, unread, selected, now) }
         val projector = remember(map, density) { map?.let { MapProjector(it, density.density) } }
-        BubbleLayer(Modifier.fillMaxSize(), field, list, me.headingDeg, sent, projector, moves, dark) { open(it) }
+        BubbleLayer(Modifier.fillMaxSize(), field, list, me.headingDeg, sent, projector, moves, dark, reach) { open(it) }
         CreditLine(baseMap, dark, Modifier.align(Alignment.BottomStart).padding(contentPadding))
         if (turned) NorthButton(
             Modifier.align(Alignment.TopEnd).padding(contentPadding).padding(12.dp),

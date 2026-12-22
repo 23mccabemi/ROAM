@@ -19,5 +19,6 @@ ROAM should feel like an app people already know how to use: a family locator's 
 ## Map
 - A person is a round bubble in their colour with their initial, and a tail whose tip stays on the true position.
 - Bubbles that would overlap push each other apart with a soft spring, and the tail stretches.
+- The selected person has a circle showing how far off their position can be. Nobody else does, or a crowd would be all circles.
 - My bubble has a beam that shows where the phone is facing.
 - A bubble pulses when that person is heard, and dots fly out from mine when something is sent.

@@ -18,3 +18,7 @@ adb shell cmd connectivity airplane-mode disable; sleep 5
 tap '^SOS$' && { shot sos; tap 'Send without holding' && { sleep 1; shot sos-confirm; tap '^Send( SOS)?$'; sleep 2; shot sos-on; restart; shot sos-after-restart; tap '^Open$'; sleep 1; adb shell dumpsys notification --noredact | grep -A3 'pkg=com.michael.roam' | grep -iE 'android.title|channel' > smoke/notifications.txt; tap "^I.m safe$"; sleep 1; tap "^I.m safe$"; sleep 1; shot sos-safe; }; }
 adb shell am start -n com.michael.roam.debug/com.michael.roam.MainActivity --es open radio; sleep 3; shot open-radio
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; shot landscape; adb shell settings put system user_rotation 0; sleep 2
+# Practice mode: enter, look around, check that SOS explains itself, leave.
+restart
+tap '^Settings$' && { adb shell input swipe 500 1800 500 700 300; sleep 1; tap '^Separation alert' && { shot apart; adb shell input keyevent 4; sleep 1; }; tap '^Range log' && { tap '^Keep a log$'; shot range; adb shell input keyevent 4; sleep 1; }
+  tap '^Practice mode' && { tap '^Start$'; sleep 8; shot practice; tap 'Dev, last heard'; sleep 2; shot practice-card; tap '^Find$'; sleep 6; shot practice-find; adb shell input keyevent 4; sleep 1; tap '^Close$'; tap '^SOS$'; sleep 1; shot practice-sos; tap '^Leave practice$'; sleep 6; shot practice-left; }; }

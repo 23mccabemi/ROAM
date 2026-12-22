@@ -59,6 +59,7 @@ internal class BubblePaint(private val colors: BubbleColors, textScale: Float) {
         val width = f.width
         val height = f.height
         val me = f.me
+        for (i in f.drawn.indices) if (f.drawn[i] !== me) accuracy(c, f.drawn[i], zoom)
         if (me != null) {
             accuracy(c, me, zoom)
             if (!f.facing.isNaN()) beam(c, me, f.facing - bearing.toFloat())
@@ -87,16 +88,17 @@ internal class BubblePaint(private val colors: BubbleColors, textScale: Float) {
     private fun seen(b: Pin, w: Float, h: Float) = b.x > -80 && b.y > -80 && b.x < w + 80 && b.y < h + 80 ||
         b.tipX > 0 && b.tipY > 0 && b.tipX < w && b.tipY < h
 
-    private fun accuracy(c: Canvas, me: Pin, zoom: Double) {
-        val m = me.b.accuracyM ?: return
-        val r = (m * dpPerMeter(me.b.point.lat, zoom)).toFloat()
+    /** How far off the position can be, around the tip. */
+    private fun accuracy(c: Canvas, b: Pin, zoom: Double) {
+        val m = b.b.accuracyM ?: return
+        val r = (m * dpPerMeter(b.b.point.lat, zoom)).toFloat()
         // A smaller one would hide behind the bubble, a huge one is only a tint.
         if (r < 12 || r > 3000) return
-        val color = colorOf(me.b)
+        val color = colorOf(b.b)
         fill.color = faded(color, 0.12f)
-        c.drawCircle(me.tipX, me.tipY, r, fill)
+        c.drawCircle(b.tipX, b.tipY, r, fill)
         line.color = faded(color, 0.35f); line.strokeWidth = 1f
-        c.drawCircle(me.tipX, me.tipY, r, line)
+        c.drawCircle(b.tipX, b.tipY, r, line)
     }
 
     private fun beam(c: Canvas, me: Pin, degrees: Float) {

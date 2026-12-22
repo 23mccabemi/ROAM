@@ -48,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,11 +71,18 @@ import com.michael.roam.model.LinkState
 import com.michael.roam.model.ThemeChoice
 import com.michael.roam.ui.parts.HoldOverlay
 import com.michael.roam.ui.parts.LocalNow
+import com.michael.roam.ui.parts.LocalPractice
+import com.michael.roam.ui.parts.Practice
 import com.michael.roam.ui.parts.LocalRedNight
 import com.michael.roam.ui.parts.SosHold
 import com.michael.roam.ui.parts.nightRed
 import com.michael.roam.ui.parts.tickingNow
 import com.michael.roam.ui.screens.AboutScreen
+import com.michael.roam.ui.screens.ApartScreen
+import com.michael.roam.ui.screens.CheckInScreen
+import com.michael.roam.ui.screens.PracticeSosScreen
+import com.michael.roam.ui.screens.PracticeStrip
+import com.michael.roam.ui.screens.RangeScreen
 import com.michael.roam.ui.screens.ChatScreen
 import com.michael.roam.ui.screens.GroupScreen
 import com.michael.roam.ui.screens.GroupStep
@@ -109,14 +117,15 @@ private const val KEEP_LIT_MS = 10 * 60_000L
  * [onDarkBars] says whether what's behind the system bars is dark.
  */
 @Composable
-fun RoamRoot(api: RoamApi, slots: Slots, link: String?, onLinkHandled: () -> Unit, onDarkBars: (status: Boolean, navigation: Boolean) -> Unit) {
+fun RoamRoot(api: RoamApi, slots: Slots, link: String?, onLinkHandled: () -> Unit, onDarkBars: (status: Boolean, navigation: Boolean) -> Unit, practice: Practice = Practice()) {
     val settings by api.settings.collectAsStateWithLifecycle()
     val red = settings.theme == ThemeChoice.RED
     val dark = isDark(settings.theme)
     RoamTheme(settings.theme) {
-        CompositionLocalProvider(LocalNow provides tickingNow(), LocalRedNight provides red) {
+        CompositionLocalProvider(LocalNow provides tickingNow(), LocalRedNight provides red, LocalPractice provides practice) {
             Surface(Modifier.fillMaxSize().nightRed(red), color = MaterialTheme.colorScheme.background) {
-                App(api, slots, dark, link, onLinkHandled, onDarkBars)
+                // Entering or leaving practice starts from a clean slate: nothing open, nothing half typed.
+                key(practice.on) { App(api, slots, dark, link, onLinkHandled, onDarkBars) }
             }
         }
     }
@@ -132,7 +141,8 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     val crewSos by api.crewSos.collectAsStateWithLifecycle()
     val units = api.settings.collectAsStateWithLifecycle().value.units
     val context = LocalContext.current
-    val store = remember { UiStore(context) }
+    val practice = LocalPractice.current
+    val store = remember { UiStore(context, practice.on) }
     val stack = rememberSaveable(saver = BackStack.Saver) { BackStack() }
     val states = rememberSaveableStateHolder()
     val control = slots.control()
@@ -186,7 +196,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     }
     LaunchedEffect(link, setup) {
         if (link != null && !setup) {
-            Route.decode(link)?.let { if (!toTab(it)) stack.jump(it) }
+            if (link == "home") { stack.home(); tab = Tab.MAP } else Route.decode(link)?.let { if (!toTab(it)) stack.jump(it) }
             onLinkHandled()
         }
     }
@@ -215,14 +225,15 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
         }
     }
     val redTop = banners.isNotEmpty() || incoming != null
-    LaunchedEffect(dark, redTop, incoming != null) { onDarkBars(dark || redTop, dark || incoming != null) }
+    LaunchedEffect(dark, redTop, practice.on, incoming != null) { onDarkBars(dark || redTop || practice.on, dark || incoming != null) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (incoming != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+            if (practice.on) PracticeStrip(practice.leave)
             if (banners.isNotEmpty()) Column(Modifier.background(LocalRoamColors.current.sos).statusBarsPadding()) {
                 banners.forEach { (text, to) -> SosBanner(text) { stack.open(to) } }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (banners.isNotEmpty()) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (banners.isNotEmpty() || practice.on) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
                 when {
                     me.name.isBlank() -> NameStep(api)
                     crew == null -> GroupStep(api) { radioStep = true }
@@ -286,6 +297,7 @@ private fun Screen(
     route: Route, api: RoamApi, slots: Slots, store: UiStore, hold: SosHold, open: (Route) -> Unit, back: () -> Unit, visible: Boolean,
     showOnMap: (GeoPoint) -> Unit, sendSos: () -> Unit,
 ) {
+    if (LocalPractice.current.on && route == Route.SosSend) return PracticeSosScreen(back)
     when (route) {
         // These two are tabs and never reach the stack.
         Route.Messages, Route.Settings -> Unit
@@ -306,6 +318,9 @@ private fun Screen(
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { slots.offlineMaps(settings.baseMap, me, back) }
         }
         Route.About -> AboutScreen(back)
+        Route.CheckIn -> CheckInScreen(api, open, back)
+        Route.Apart -> ApartScreen(api, back)
+        Route.Range -> RangeScreen(api, back)
     }
 }
 
