@@ -228,7 +228,7 @@ fun LightCard(name: String, color: Int, state: LightState?, canAsk: Boolean, onA
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val words = when (state) {
                 null -> "Can't spot them?" to "Their phone rings loudly, then blinks when they hold it up."
-                LightState.ASKED -> "Waiting for $name" to "Their phone should be ringing. Look and listen."
+                LightState.ASKED -> "Waiting for $name" to "It rings once the request reaches their phone. Listen for it."
                 LightState.LIT -> "Look up for a blinking ${colorWord(color)} phone" to null
                 LightState.DECLINED -> "$name can't right now" to null
                 LightState.NO_ANSWER -> "No answer yet" to "They may not have noticed it."

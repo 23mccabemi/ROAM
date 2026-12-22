@@ -55,17 +55,21 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
         onStopOrDispose { api.seek(null) }
     }
 
+    // Far away a light can't be seen, so it isn't offered.
+    val offerLight = close?.light != null || close?.strength != null || where == null || where.meters < LIGHT_M
+
     Page(m.name, onBack, bottom = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The radio can't carry the question while it's away, and it isn't kept for later.
-            QuietButton("Ask for location", Modifier.weight(1f), enabled = radio.state == LinkState.READY) { api.askLocation(m.node) }
-            MainButton("Message", Modifier.weight(1f)) { open(Route.Chat(m.node)) }
+        // The radio can't carry the question while it's away, and it isn't kept for later.
+        val ask: @Composable (Modifier) -> Unit = { mod -> QuietButton("Ask for location", mod, enabled = radio.state == LinkState.READY) { api.askLocation(m.node) } }
+        val write: @Composable (Modifier) -> Unit = { mod ->
+            // One main button per screen: up close that's the light.
+            if (offerLight) QuietButton("Message", mod) { open(Route.Chat(m.node)) } else MainButton("Message", mod) { open(Route.Chat(m.node)) }
         }
+        if (largeText()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ask(Modifier); write(Modifier) }
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ask(Modifier.weight(1f)); write(Modifier.weight(1f)) }
     }) {
         if (useCloseBlock(where, close)) CloseBlock(m.name, m.color, close) else WhereBlock(me, fix, settings.units, m.name, now)
-        // Far away a light can't be seen, so it isn't offered.
-        if (close?.light != null || close?.strength != null || where == null || where.meters < LIGHT_M)
-            LightCard(m.name, m.color, close?.light, canAsk = radio.state == LinkState.READY && m.canMessagePrivately, onAsk = { api.askLight(m.node) }, onStop = api::stopLight)
+        if (offerLight) LightCard(m.name, m.color, close?.light, canAsk = radio.state == LinkState.READY && m.canMessagePrivately, onAsk = { api.askLight(m.node) }, onStop = api::stopLight)
 
         CardGroup {
             Line("Last seen", value = if (m.lastHeardMs > 0) age(m.lastHeardMs, now) else "Not yet")
