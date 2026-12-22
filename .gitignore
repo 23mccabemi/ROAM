@@ -1,37 +1,19 @@
-# Dependencies
-node_modules/
+# Build output
+.gradle/
+build/
+local.properties
+.kotlin/
 
-# Build outputs
-android/build/
-android/app/build/
-android/.gradle/
-android/app/.cxx/
-ios/build/
-ios/Pods/
+# IDE
+.idea/
+*.iml
 
-# Pre-git source backup, superseded by this repo's history
-src/src.zip
+# Signing: this repo is public, so keys only ever live in GitHub's secrets
+*.p12
+*.jks
+*.keystore
+signing.properties
+*signing*key*
 
-# Signing — never commit these
-android/keystore.properties
-android/app/*.jks
-android/app/*.keystore
-
-# Metro cache
-.metro-health-check*
-
-# React Native
-*.orig.*
-web-build/
-
-# Env / local overrides
-.env
-.env.local
-android/local.properties
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Private working notes, not for publication
-docs/RECOMMENDATIONS.md

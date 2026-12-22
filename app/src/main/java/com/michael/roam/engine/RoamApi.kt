@@ -1,0 +1,91 @@
+package com.michael.roam.engine
+
+import com.michael.roam.model.*
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Everything the screens can see and do. [RoamEngine] is the real one; tests and screenshots use
+ * a fake. Actions return at once: results show up in the flows.
+ */
+interface RoamApi {
+    val me: StateFlow<Me>
+    val crew: StateFlow<Crew?>
+    val radio: StateFlow<RadioStatus>
+    val members: StateFlow<List<Member>>
+    val threads: StateFlow<List<Thread>>
+    val places: StateFlow<List<Place>>
+    val settings: StateFlow<Settings>
+    val mySos: StateFlow<MySos?>
+    val crewSos: StateFlow<List<CrewSos>>
+    val request: StateFlow<LocationRequest?>
+    /** Radios seen by the current scan. Empty when not scanning. */
+    val found: StateFlow<List<FoundRadio>>
+    /** A member who looks like the same person on a new radio: old node to new node. */
+    val samePerson: StateFlow<Pair<Member, Member>?>
+    /** Short confirmations and errors for a snackbar. */
+    val notices: SharedFlow<String>
+
+    fun messages(thread: ThreadId): StateFlow<List<Message>>
+
+    // Me
+    fun setProfile(name: String, color: Int)
+    fun setStatus(text: String)
+    fun setSharing(on: Boolean)
+    fun changeSettings(change: (Settings) -> Settings)
+    /** Call after a permission prompt so waiting work can start. */
+    fun permissionsChanged()
+
+    // Crew
+    fun createCrew(name: String)
+    /** False when the text isn't an invite. */
+    fun joinCrew(link: String): Boolean
+    /** Forgets the key, messages, members and places on this phone, and puts the radio's old channel back. */
+    fun leaveCrew()
+
+    // Radio
+    fun startScan()
+    fun stopScan()
+    fun connect(address: String)
+    fun reconnect()
+    fun disconnect()
+    /** Backs up the radio's primary channel, then writes the crew's. */
+    fun setUpRadio()
+    /** Region code from Meshtastic's LoRa config (1 = US). */
+    fun setRegion(code: Int)
+    /** Restarts the radio. */
+    fun setRadioName()
+    /** Restarts the radio. */
+    fun setScreenSeconds(seconds: Int)
+
+    // Messages. Text is limited to 200 UTF-8 bytes.
+    fun send(thread: ThreadId, text: String, replyToPacket: Long? = null)
+    fun react(message: Message, emoji: String)
+    fun retry(message: Message)
+    fun delete(message: Message)
+    /** Call only while the thread is on screen and the app is in front. */
+    fun markRead(thread: ThreadId)
+    fun setMuted(thread: ThreadId, muted: Boolean)
+
+    // People and places
+    fun askLocation(node: NodeNum)
+    fun askEveryone()
+    fun mergeMembers(old: NodeNum, new: NodeNum)
+    fun dismissSamePerson()
+    fun removeMember(node: NodeNum)
+    fun addPlace(kind: PlaceKind, name: String, point: GeoPoint, hours: Int?)
+    fun removePlace(id: Long)
+
+    // SOS
+    fun startSos()
+    /** Tells everyone you're safe and stops resending. */
+    fun endSos()
+    fun respondToSos(node: NodeNum)
+    fun silenceSos(node: NodeNum)
+    fun closeSos(node: NodeNum)
+
+    // Compass runs only while something on screen needs it.
+    fun setCompass(on: Boolean)
+}
+
+const val MAX_TEXT_BYTES = 200
