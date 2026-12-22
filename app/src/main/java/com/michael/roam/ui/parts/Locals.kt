@@ -16,6 +16,9 @@ val LocalNow = compositionLocalOf { System.currentTimeMillis() }
 /** Dialogs are separate windows, so each has to apply the red filter itself. */
 val LocalRedNight = staticCompositionLocalOf { false }
 
+/** Holds endless animations still, because a screenshot test waits for them to finish. */
+val LocalStill = staticCompositionLocalOf { false }
+
 @Composable
 fun tickingNow(): Long {
     val now by produceState(System.currentTimeMillis()) {

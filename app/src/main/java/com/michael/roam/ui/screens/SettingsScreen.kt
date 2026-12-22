@@ -104,7 +104,13 @@ private class Credit(val name: String, val detail: String, val url: String)
 
 /** Has to match the sources in the map package. */
 private val MapCredits = listOf(
-    Credit("OpenStreetMap contributors", "Open Database License", "https://www.openstreetmap.org/copyright"),
+    Credit("Streets: OpenStreetMap contributors", "Map data, Open Database License", "https://www.openstreetmap.org/copyright"),
+    Credit("Streets: OpenMapTiles", "Map tile design, CC BY 4.0", "https://www.openmaptiles.org/"),
+    Credit("Streets: OpenFreeMap", "Map tile service", "https://openfreemap.org"),
+    Credit(
+        "Topographic and satellite: USGS", "Map services and data available from U.S. Geological Survey, National Geospatial Program.",
+        "https://www.usgs.gov/programs/national-geospatial-program/national-map",
+    ),
 )
 
 @Composable

@@ -67,7 +67,7 @@ class ScreensTest {
         RuntimeEnvironment.setQualifiers(if (small) "w360dp-h740dp-xxhdpi" else if (tall) "w411dp-h1700dp-xxhdpi" else "w411dp-h891dp-xxhdpi")
         captureRoboImage(filePath = File(out, "$name.png").path) {
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, font), LocalRedNight provides (theme == ThemeChoice.RED)) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, font), LocalRedNight provides (theme == ThemeChoice.RED), com.michael.roam.ui.parts.LocalStill provides true) {
                 RoamTheme(theme) {
                     Surface(Modifier.fillMaxSize().nightRed(theme == ThemeChoice.RED), color = MaterialTheme.colorScheme.background) { content() }
                 }

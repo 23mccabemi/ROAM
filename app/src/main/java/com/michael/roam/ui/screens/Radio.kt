@@ -116,7 +116,7 @@ private fun FindRadio(api: RoamApi) {
         onPauseOrDispose { api.stopScan() }
     }
     Body("Turn your radio on and keep it close.")
-    LinearProgressIndicator(
+    if (LocalStill.current) Hairline() else LinearProgressIndicator(
         Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 16.dp),
         color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.outlineVariant,
     )
