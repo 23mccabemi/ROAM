@@ -52,7 +52,7 @@ object FullData {
     val place = Place(11, PlaceKind.CAMP, "Camp", point, 0xA1, "Ana", 3, 4)
     val sos = CrewSos(0xB2, "Bo", 1, 2, fix, true, true)
     val saved = Saved(
-        "Ana", 4, "here", false, Settings(LocationPace.SAVER, ThemeChoice.RED, BaseMap.SATELLITE, Units.METRIC, false, 805, 60, true, false), -5, 0xA1, "AA:BB", true,
+        "Ana", 4, "here", false, Settings(LocationPace.SAVER, ThemeChoice.RED, BaseMap.SATELLITE, Units.METRIC, false, false, 805, 60, true, false), -5, 0xA1, "AA:BB", true,
         SavedCrew("Ridge", "key==", "chan", lora, true, "link=="), mapOf("AA:BB" to SavedChannel(1, "Home", "psk==", 13, "raw==", lora, 2)),
         mapOf(GROUP to 5L, 0xB2L to 6L), setOf(GROUP), MySos(1, 2, 3, true, listOf("Bo"), listOf("Bo"), fix, "No region."), 2, 8, true, SafeOwed(9, 2, 3),
         mapOf(0xB2L to 7L), mapOf(0xA1L to 9L), setOf(1L to 2L), setOf(12L), listOf(place), "1|2|\"x\"", 4, point, 5, fix,

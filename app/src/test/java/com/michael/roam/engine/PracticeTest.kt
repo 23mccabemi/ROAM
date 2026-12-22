@@ -20,11 +20,13 @@ class PracticeTest {
         val sent = phone.radio.sent.size
         val saved = phone.store.saved
         val p = practice()
-        p.send(GROUP, "hello"); p.send(1, "psst"); p.askEveryone(); p.askLocation(1); p.setFinding(2); p.startCheckIn(); p.startSos()
+        p.send(GROUP, "hello"); p.send(1, "psst"); p.askEveryone(); p.askLocation(1); p.setFinding(2); p.seek(3); p.askLight(3); p.startCheckIn(); p.startSos()
         p.addPlace(PlaceKind.WARNING, "x", GeoPoint(34.0, -77.0), 1); p.setStatus("x"); p.setSharing(false); p.setProfile("Zed", 5); p.leaveCrew(); p.disconnect()
         p.changeSettings { it.copy(theme = ThemeChoice.LIGHT, farMeters = 300) }
         time.advance(MINUTE)
         assertEquals(sent, phone.radio.sent.size)
+        assertNull(phone.nearby.shouting); assertNull(phone.nearby.heard)
+        assertEquals(LightState.LIT, p.closeBy.value?.light)
         assertEquals(saved, phone.store.saved)
         assertTrue(phone.store.messages.isEmpty() && phone.store.members.isEmpty() && phone.store.places.isEmpty())
         assertTrue(phone.alerts.buzzed.isEmpty() && phone.alerts.notes.isEmpty() && !phone.alerts.alarm)
