@@ -64,13 +64,14 @@ fun Dial(
             }
         }
         rotate(aim, c) {
-            val tip = r * 0.62f
-            val wing = r * 0.36f
+            // Long and narrow, with the tip near the rim, so there's no doubt which end points.
+            val tip = r * 0.8f
+            val wing = r * 0.24f
             val p = Path().apply {
                 moveTo(c.x, c.y - tip)
-                lineTo(c.x + wing, c.y + tip * 0.72f)
-                lineTo(c.x, c.y + tip * 0.36f)
-                lineTo(c.x - wing, c.y + tip * 0.72f)
+                lineTo(c.x + wing, c.y + r * 0.42f)
+                lineTo(c.x, c.y + r * 0.28f)
+                lineTo(c.x - wing, c.y + r * 0.42f)
                 close()
             }
             drawPath(p, arrow)

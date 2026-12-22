@@ -10,7 +10,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -119,3 +124,13 @@ fun RoamTheme(choice: ThemeChoice = ThemeChoice.AUTO, content: @Composable () ->
         MaterialTheme(colorScheme = if (dark) Dark else Light, typography = Type, shapes = Corners, content = content)
     }
 }
+
+/** Red night mode: keeps only the red in everything drawn inside, map included, to protect night vision. */
+fun Modifier.redNight(on: Boolean): Modifier = if (!on) this else this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        // Grey first, so blues and greens stay visible as red instead of going black.
+        drawRect(Color.Gray, blendMode = BlendMode.Saturation)
+        drawRect(Color(0xFFFF2A1A), blendMode = BlendMode.Multiply)
+    }
