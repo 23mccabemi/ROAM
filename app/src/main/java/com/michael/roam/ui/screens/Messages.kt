@@ -152,7 +152,7 @@ internal fun GroupAvatar(name: String, size: Dp) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.size(size).clearAndSetSemantics {}) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(c.primaryContainer), contentAlignment = Alignment.Center) {
-            Text(initials(name), color = LocalRoamColors.current.onActionContainer, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(LocalDensity.current) { (size * 0.36f).toSp() }))
+            Text(initials(name), color = c.onPrimaryContainer, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(LocalDensity.current) { (size * 0.36f).toSp() }))
         }
         Box(
             Modifier.align(Alignment.BottomEnd).size(size * 0.42f).clip(CircleShape).background(c.background).padding(2.dp).clip(CircleShape).background(LocalRoamColors.current.action),
