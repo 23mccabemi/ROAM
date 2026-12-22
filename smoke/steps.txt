@@ -1,0 +1,47 @@
+tapped: ^Name$
+tapped: ^Continue$
+tapped: Start a new group
+tapped: ^Group name$
+tapped: ^Start group$
+tapped: Set up later
+not on screen: Allow location
+not on screen: ^Not now$
+tapped: Map type
+tapped: ^Satellite$
+tapped: Map type
+tapped: ^Streets$
+tapped: ^Add place$|Add a place
+tapped: ^Name$
+tapped: Share with the group
+tapped: ^Chat$
+tapped: Ridge
+tapped: ^Message$
+tapped: ^Send
+tapped: ^Settings$
+tapped: ^Offline maps
+tapped: Save a map area
+tapped: ^My location$
+tapped: ^Save this area$
+tapped: ^Save$
+tapped: ^SOS$
+tapped: Send without holding
+tapped: ^Send( SOS)?$
+tapped: ^Open$
+tapped: ^I.m safe$
+tapped: ^I.m safe$
+tapped: ^Settings$
+tapped: ^Separation alert
+tapped: ^Range log
+tapped: ^Keep a log$
+tapped: ^Practice mode
+tapped: ^Start$
+tapped: ^Practice group$
+tapped: ^Everyone OK
+tapped: ^Ask everyone$
+tapped: ^Done$
+tapped: Dev, last heard
+tapped: ^Find$
+tapped: ^Close$
+tapped: ^SOS$
+tapped: ^Leave practice$
+no crashes

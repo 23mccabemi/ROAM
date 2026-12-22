@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.RoamPacketTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:12:47" hostname="runnervmee2he" time="0.004">
+  <properties/>
+  <testcase name="everything survives a round trip" classname="com.michael.roam.engine.RoamPacketTest" time="0.0"/>
+  <testcase name="long names are cut between characters" classname="com.michael.roam.engine.RoamPacketTest" time="0.0"/>
+  <testcase name="sos text reads back" classname="com.michael.roam.engine.RoamPacketTest" time="0.0"/>
+  <testcase name="bytes match the documented layout" classname="com.michael.roam.engine.RoamPacketTest" time="0.001"/>
+  <testcase name="rubbish is ignored" classname="com.michael.roam.engine.RoamPacketTest" time="0.0"/>
+  <testcase name="text is split to fit" classname="com.michael.roam.engine.RoamPacketTest" time="0.001"/>
+  <testcase name="checkInPackets" classname="com.michael.roam.engine.RoamPacketTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

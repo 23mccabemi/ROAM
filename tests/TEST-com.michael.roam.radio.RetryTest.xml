@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.radio.RetryTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:12:59" hostname="runnervmee2he" time="0.001">
+  <properties/>
+  <testcase name="backs off only from a radio that fails at once" classname="com.michael.roam.radio.RetryTest" time="0.001"/>
+  <testcase name="hands over to Android after one direct try, and goes back to it" classname="com.michael.roam.radio.RetryTest" time="0.0"/>
+  <testcase name="a broken pairing slows down but never stops, and good reception clears it" classname="com.michael.roam.radio.RetryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

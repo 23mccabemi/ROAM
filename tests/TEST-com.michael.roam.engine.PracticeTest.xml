@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.PracticeTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:12:46" hostname="runnervmee2he" time="0.123">
+  <properties/>
+  <testcase name="nothing in practice reaches the radio, the storage or an alarm" classname="com.michael.roam.engine.PracticeTest" time="0.117"/>
+  <testcase name="the pretend group answers and moves" classname="com.michael.roam.engine.PracticeTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

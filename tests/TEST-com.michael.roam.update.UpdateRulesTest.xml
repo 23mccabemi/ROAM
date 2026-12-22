@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.update.UpdateRulesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:13:20" hostname="runnervmee2he" time="0.006">
+  <properties/>
+  <testcase name="hashes" classname="com.michael.roam.update.UpdateRulesTest" time="0.001"/>
+  <testcase name="problems" classname="com.michael.roam.update.UpdateRulesTest" time="0.0"/>
+  <testcase name="releases" classname="com.michael.roam.update.UpdateRulesTest" time="0.001"/>
+  <testcase name="tags" classname="com.michael.roam.update.UpdateRulesTest" time="0.0"/>
+  <testcase name="notes" classname="com.michael.roam.update.UpdateRulesTest" time="0.002"/>
+  <testcase name="steps" classname="com.michael.roam.update.UpdateRulesTest" time="0.0"/>
+  <testcase name="whenToLook" classname="com.michael.roam.update.UpdateRulesTest" time="0.0"/>
+  <testcase name="onlyTheRealThingInstalls" classname="com.michael.roam.update.UpdateRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

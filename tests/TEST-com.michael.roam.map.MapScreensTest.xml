@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.map.MapScreensTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:12:50" hostname="runnervmee2he" time="8.542">
+  <properties/>
+  <testcase name="bubblesSpreadOut" classname="com.michael.roam.map.MapScreensTest" time="4.723"/>
+  <testcase name="bubblesInOneSpot" classname="com.michael.roam.map.MapScreensTest" time="0.447"/>
+  <testcase name="bubblesAtAFestival" classname="com.michael.roam.map.MapScreensTest" time="0.332"/>
+  <testcase name="updates" classname="com.michael.roam.map.MapScreensTest" time="1.972"/>
+  <testcase name="releaseJson" classname="com.michael.roam.map.MapScreensTest" time="0.021"/>
+  <testcase name="savedAreas" classname="com.michael.roam.map.MapScreensTest" time="0.657"/>
+  <testcase name="accuracyCircle" classname="com.michael.roam.map.MapScreensTest" time="0.389"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

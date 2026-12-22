@@ -1,0 +1,1 @@
+    NotificationRecord(0x092a45f4: pkg=com.michael.roam.debug user=UserHandle{0} id=1 tag=mySos importance=4 key=0|com.michael.roam.debug|1|mySos|10192: Notification(channel=my_sos shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x2 color=0xff6a4fd8 category=err vis=PRIVATE))

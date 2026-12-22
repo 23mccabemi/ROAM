@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.ui.ScreensTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-22T18:13:01" hostname="runnervmee2he" time="18.083">
+  <properties/>
+  <testcase name="person" classname="com.michael.roam.ui.ScreensTest" time="1.657"/>
+  <testcase name="places" classname="com.michael.roam.ui.ScreensTest" time="0.903"/>
+  <testcase name="separationAndRange" classname="com.michael.roam.ui.ScreensTest" time="1.723"/>
+  <testcase name="thread" classname="com.michael.roam.ui.ScreensTest" time="1.515"/>
+  <testcase name="finding" classname="com.michael.roam.ui.ScreensTest" time="0.82"/>
+  <testcase name="homeWithoutLocationPermission" classname="com.michael.roam.ui.ScreensTest" time="0.189"/>
+  <testcase name="firstRun" classname="com.michael.roam.ui.ScreensTest" time="0.773"/>
+  <testcase name="messages" classname="com.michael.roam.ui.ScreensTest" time="0.384"/>
+  <testcase name="sos" classname="com.michael.roam.ui.ScreensTest" time="2.306"/>
+  <testcase name="home" classname="com.michael.roam.ui.ScreensTest" time="1.212"/>
+  <testcase name="practiceMode" classname="com.michael.roam.ui.ScreensTest" time="1.497"/>
+  <testcase name="group" classname="com.michael.roam.ui.ScreensTest" time="0.518"/>
+  <testcase name="radio" classname="com.michael.roam.ui.ScreensTest" time="1.046"/>
+  <testcase name="personCard" classname="com.michael.roam.ui.ScreensTest" time="0.463"/>
+  <testcase name="homeStates" classname="com.michael.roam.ui.ScreensTest" time="0.842"/>
+  <testcase name="peopleList" classname="com.michael.roam.ui.ScreensTest" time="0.13"/>
+  <testcase name="settings" classname="com.michael.roam.ui.ScreensTest" time="1.076"/>
+  <testcase name="checkIns" classname="com.michael.roam.ui.ScreensTest" time="1.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
