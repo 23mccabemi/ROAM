@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.ui.FormatTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:23:08" hostname="runnervmee2he" time="0.034">
+  <properties/>
+  <testcase name="composerSaysWhenMessagesWait" classname="com.michael.roam.ui.FormatTest" time="0.004"/>
+  <testcase name="chatListLines" classname="com.michael.roam.ui.FormatTest" time="0.003"/>
+  <testcase name="sosClaimsOnlyWhatHappened" classname="com.michael.roam.ui.FormatTest" time="0.002"/>
+  <testcase name="ticksClaimOnlyWhatWasProved" classname="com.michael.roam.ui.FormatTest" time="0.001"/>
+  <testcase name="stripIsQuietOnlyWhenHealthy" classname="com.michael.roam.ui.FormatTest" time="0.001"/>
+  <testcase name="whereNeedsBothEndsAndAdmitsDoubt" classname="com.michael.roam.ui.FormatTest" time="0.002"/>
+  <testcase name="agesOfSomeoneFollowed" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="routesSurviveEncoding" classname="com.michael.roam.ui.FormatTest" time="0.004"/>
+  <testcase name="sharedLocationNameFitsTheRadio" classname="com.michael.roam.ui.FormatTest" time="0.001"/>
+  <testcase name="ages" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="days" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="threadsGroupBySenderAndDay" classname="com.michael.roam.ui.FormatTest" time="0.002"/>
+  <testcase name="bytes" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="names" classname="com.michael.roam.ui.FormatTest" time="0.003"/>
+  <testcase name="namesReadInEveryColour" classname="com.michael.roam.ui.FormatTest" time="0.004"/>
+  <testcase name="directions" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="distances" classname="com.michael.roam.ui.FormatTest" time="0.001"/>
+  <testcase name="failuresDontDenyWhatMayHaveGoneOut" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="peopleSortByDistanceThenRecency" classname="com.michael.roam.ui.FormatTest" time="0.002"/>
+  <testcase name="haversineMatchesOneMinuteOfLatitude" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <testcase name="anSosBreaksARun" classname="com.michael.roam.ui.FormatTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

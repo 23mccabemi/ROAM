@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.RulesTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:22:49" hostname="runnervmee2he" time="0.003">
+  <properties/>
+  <testcase name="repeated sos is one sos" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="battery warning rearms" classname="com.michael.roam.engine.RulesTest" time="0.001"/>
+  <testcase name="absurd radio clocks lose to the phone" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="the position after an sos carries its true age" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="closed and ended calls stay down, new ones never do" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="the radio's own reports follow the switch" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="one answer per 30 seconds" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="sos schedule" classname="com.michael.roam.engine.RulesTest" time="0.001"/>
+  <testcase name="the sharing switch only yields to my own sos" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="delivery is never taken back" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="place kinds survive the trip through an icon" classname="com.michael.roam.engine.RulesTest" time="0.001"/>
+  <testcase name="distance and time must both pass" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="same person is offered once per pair" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <testcase name="vague fixes stay home" classname="com.michael.roam.engine.RulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

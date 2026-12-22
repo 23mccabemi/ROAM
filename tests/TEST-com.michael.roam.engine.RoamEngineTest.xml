@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.RoamEngineTest" tests="45" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:22:48" hostname="runnervmee2he" time="0.528">
+  <properties/>
+  <testcase name="lora is kept even when the radio already had the group's key" classname="com.michael.roam.engine.RoamEngineTest" time="0.007"/>
+  <testcase name="nothing goes out before the radio is set up" classname="com.michael.roam.engine.RoamEngineTest" time="0.024"/>
+  <testcase name="sos without radio or position, through a restart" classname="com.michael.roam.engine.RoamEngineTest" time="0.073"/>
+  <testcase name="joining matches the crew's radio settings" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="the search is passed through" classname="com.michael.roam.engine.RoamEngineTest" time="0.001"/>
+  <testcase name="someone on the move is known as such" classname="com.michael.roam.engine.RoamEngineTest" time="0.011"/>
+  <testcase name="custom radio settings are left alone" classname="com.michael.roam.engine.RoamEngineTest" time="0.002"/>
+  <testcase name="off by default" classname="com.michael.roam.engine.RoamEngineTest" time="0.038"/>
+  <testcase name="sharing off also silences the radio" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="a thread on screen doesn't notify" classname="com.michael.roam.engine.RoamEngineTest" time="0.012"/>
+  <testcase name="an sos waits for a region and says so" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="the first original comes back after any number of groups" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="setting up with sharing off never opens it" classname="com.michael.roam.engine.RoamEngineTest" time="0.002"/>
+  <testcase name="sos from press to safe" classname="com.michael.roam.engine.RoamEngineTest" time="0.026"/>
+  <testcase name="closing an sos never hides the next one" classname="com.michael.roam.engine.RoamEngineTest" time="0.014"/>
+  <testcase name="it says when my sos stops repeating" classname="com.michael.roam.engine.RoamEngineTest" time="0.069"/>
+  <testcase name="an sos opens the channel for its position and closes it again" classname="com.michael.roam.engine.RoamEngineTest" time="0.007"/>
+  <testcase name="the map hears about what people sent, and about nothing else" classname="com.michael.roam.engine.RoamEngineTest" time="0.013"/>
+  <testcase name="sharing off means off" classname="com.michael.roam.engine.RoamEngineTest" time="0.009"/>
+  <testcase name="places appear, warn and vanish" classname="com.michael.roam.engine.RoamEngineTest" time="0.013"/>
+  <testcase name="the updater knows about an sos" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="an answer waits for the radio, and a hand is asked for out loud" classname="com.michael.roam.engine.RoamEngineTest" time="0.009"/>
+  <testcase name="standing still costs one keepalive per 15 minutes" classname="com.michael.roam.engine.RoamEngineTest" time="0.012"/>
+  <testcase name="gps is needed only for sharing or my sos" classname="com.michael.roam.engine.RoamEngineTest" time="0.003"/>
+  <testcase name="putting things back doesn't write forever" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="everyone OK, asked and answered once each" classname="com.michael.roam.engine.RoamEngineTest" time="0.033"/>
+  <testcase name="people on the official app are asked in words and answer in words" classname="com.michael.roam.engine.RoamEngineTest" time="0.003"/>
+  <testcase name="separation and range only listen" classname="com.michael.roam.engine.RoamEngineTest" time="0.03"/>
+  <testcase name="new radio, same person" classname="com.michael.roam.engine.RoamEngineTest" time="0.007"/>
+  <testcase name="leaving drops everything that waits" classname="com.michael.roam.engine.RoamEngineTest" time="0.002"/>
+  <testcase name="joining, chatting and reacting" classname="com.michael.roam.engine.RoamEngineTest" time="0.003"/>
+  <testcase name="another channel that still shares is pointed out" classname="com.michael.roam.engine.RoamEngineTest" time="0.003"/>
+  <testcase name="a radio that won't change is asked again, not constantly" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="an unconfirmed sos isn't left behind when I'm safe" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="only the group's key or a member's own proves who sent it" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="one answer, a little later, and it's counted" classname="com.michael.roam.engine.RoamEngineTest" time="0.002"/>
+  <testcase name="an sos counts as sent only when the radio took it" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="leaving puts the old channel back" classname="com.michael.roam.engine.RoamEngineTest" time="0.011"/>
+  <testcase name="a radio on another channel gets nothing, and everything goes out later" classname="com.michael.roam.engine.RoamEngineTest" time="0.006"/>
+  <testcase name="a late confirmation of an old sos doesn't count for a new one" classname="com.michael.roam.engine.RoamEngineTest" time="0.002"/>
+  <testcase name="everything for the group carries its key" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="other channels and strangers" classname="com.michael.roam.engine.RoamEngineTest" time="0.005"/>
+  <testcase name="messages wait for the radio, in order, through a restart" classname="com.michael.roam.engine.RoamEngineTest" time="0.004"/>
+  <testcase name="finding someone keeps their position fresh only while it's needed" classname="com.michael.roam.engine.RoamEngineTest" time="0.005"/>
+  <testcase name="finding doesn't get past the other person's switch" classname="com.michael.roam.engine.RoamEngineTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

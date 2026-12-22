@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.CloseFindTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:22:48" hostname="runnervmee2he" time="0.548">
+  <properties/>
+  <testcase name="someone muted, or the switch off, asks quietly" classname="com.michael.roam.engine.CloseFindTest" time="0.264"/>
+  <testcase name="no is an answer, and silence is told apart from it" classname="com.michael.roam.engine.CloseFindTest" time="0.079"/>
+  <testcase name="sharing off means no signal, unless I light up myself" classname="com.michael.roam.engine.CloseFindTest" time="0.023"/>
+  <testcase name="a light goes out by itself" classname="com.michael.roam.engine.CloseFindTest" time="0.024"/>
+  <testcase name="a phone that vanishes doesn't keep the signal on" classname="com.michael.roam.engine.CloseFindTest" time="0.024"/>
+  <testcase name="warmer, colder and steady" classname="com.michael.roam.engine.CloseFindTest" time="0.006"/>
+  <testcase name="far away nothing is sent or listened for" classname="com.michael.roam.engine.CloseFindTest" time="0.012"/>
+  <testcase name="one blocked packet changes nothing" classname="com.michael.roam.engine.CloseFindTest" time="0.007"/>
+  <testcase name="finding turns their signal on, and leaving turns it off" classname="com.michael.roam.engine.CloseFindTest" time="0.03"/>
+  <testcase name="only the group can read a code, and only for the right person" classname="com.michael.roam.engine.CloseFindTest" time="0.006"/>
+  <testcase name="a request the radio kept for a while, or one to the whole group, does nothing" classname="com.michael.roam.engine.CloseFindTest" time="0.007"/>
+  <testcase name="asking again and again rings once a minute" classname="com.michael.roam.engine.CloseFindTest" time="0.014"/>
+  <testcase name="asking rings, yes lights up, found ends it" classname="com.michael.roam.engine.CloseFindTest" time="0.017"/>
+  <testcase name="packets survive the trip" classname="com.michael.roam.engine.CloseFindTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

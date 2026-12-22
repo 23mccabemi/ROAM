@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.engine.WatchTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:22:53" hostname="runnervmee2he" time="0.031">
+  <properties/>
+  <testcase name="find is silent while both stand still, and starts again when I walk" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="far needs positions that can prove it" classname="com.michael.roam.engine.WatchTest" time="0.005"/>
+  <testcase name="a check-in reads the same from the text as from the packet" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="quiet is said once per silence" classname="com.michael.roam.engine.WatchTest" time="0.008"/>
+  <testcase name="far is said once, after they were near" classname="com.michael.roam.engine.WatchTest" time="0.001"/>
+  <testcase name="only a plain yes is a yes" classname="com.michael.roam.engine.WatchTest" time="0.001"/>
+  <testcase name="find asks at once, unless the position is brand new" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="range squares are square anywhere" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="find keeps asking while someone moves, with a gap" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="moving is judged from two positions" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="range squares add up and forget the oldest" classname="com.michael.roam.engine.WatchTest" time="0.007"/>
+  <testcase name="find backs off without an answer" classname="com.michael.roam.engine.WatchTest" time="0.0"/>
+  <testcase name="going back and forth over the line doesn't nag" classname="com.michael.roam.engine.WatchTest" time="0.001"/>
+  <testcase name="my own radio being away isn't their silence" classname="com.michael.roam.engine.WatchTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

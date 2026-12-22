@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.michael.roam.radio.WireTest" tests="33" skipped="0" failures="0" errors="0" timestamp="2026-12-22T19:23:05" hostname="runnervmee2he" time="0.028">
+  <properties/>
+  <testcase name="region change keeps every other lora field" classname="com.michael.roam.radio.WireTest" time="0.003"/>
+  <testcase name="patch copies unknown fields of every type byte for byte" classname="com.michael.roam.radio.WireTest" time="0.004"/>
+  <testcase name="position matches the official bytes" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="waypoint never turns a past expiry into no expiry" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="a position without coordinates is no position" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="matching an invite keeps other lora fields and clears a fixed frequency" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="takes the first channel only" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="packets match the official bytes" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="putting a channel backup back changes nothing in it" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="a damaged crew name doesn't spoil the invite" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="reads what the radio says about itself" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="waypoint matches the official bytes" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="rename keeps every other owner field" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="waypoint names are cut at a character" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="reads waypoints" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="admin messages match the official bytes" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="things from newer firmware are skipped, never fatal" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="compares firmware versions" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="invite matches the official channel link" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="a frequency set by hand counts as custom settings" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="reads acknowledgements" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="reads names and battery" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="refuses public keys and things that aren't invites" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="reads every official link form" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="patch creates a missing nested message and replaces repeats" classname="com.michael.roam.radio.WireTest" time="0.001"/>
+  <testcase name="reads positions" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="crew channel is private and exact" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="reads channels" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="screen time change keeps every other display field" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="invite survives the round trip" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="any single damaged byte is survivable" classname="com.michael.roam.radio.WireTest" time="0.01"/>
+  <testcase name="reads nodes" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <testcase name="reads packets" classname="com.michael.roam.radio.WireTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
