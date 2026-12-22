@@ -4,9 +4,9 @@ tap 'Start a new group'; tap '^Group name$'; adb shell input text Ridge; adb she
 tap 'Set up later'; sleep 10; shot map
 tap 'Allow location' && { shot location-prompt; tap 'While using the app'; sleep 5; shot map-located; }
 tap '^Not now$'
-tap 'Map type' && { shot map-type; tap '^Streets$'; sleep 8; shot streets; }
-tap 'Mark a place' && { shot mark; tap '^Name$'; adb shell input text Camp; adb shell input keyevent 111; sleep 1; tap 'Share with the group'; sleep 2; shot after-mark; }
-tap '^Messages$|new message' && { sleep 1; shot messages; tap 'Message the group' && { adb shell input text hello; sleep 1; tap '^Send'; sleep 1; shot sent; }; adb shell input keyevent 111; adb shell input keyevent 4; sleep 1; }
+tap 'Map type' && { shot map-type; tap '^Satellite$'; sleep 8; shot satellite; tap 'Map type'; tap '^Streets$'; sleep 5; }
+tap '^Add place$|Add a place' && { shot mark; tap '^Name$'; adb shell input text Camp; adb shell input keyevent 111; sleep 1; tap 'Share with the group'; sleep 2; shot after-mark; }
+tap '^Chat$' && { sleep 1; shot chat; tap 'Ridge' && sleep 1; tap '^Message$' && { adb shell input text hello; sleep 1; tap '^Send'; sleep 1; shot sent; }; adb shell input keyevent 111; adb shell input keyevent 4; sleep 1; }
 restart() { adb shell am force-stop com.michael.roam.debug; adb shell am start -W -n com.michael.roam.debug/com.michael.roam.MainActivity > /dev/null; sleep 6; }
 restart
 tap '^Settings$' && { sleep 1; shot settings; tap '^Offline maps' && { sleep 3; shot offline; tap 'Save a map area' && { sleep 8; tap '^My location$'; sleep 6; shot save-area

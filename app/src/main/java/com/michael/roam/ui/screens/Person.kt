@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,9 +27,10 @@ import com.michael.roam.engine.RoamApi
 import com.michael.roam.model.*
 import com.michael.roam.ui.*
 import com.michael.roam.ui.parts.*
+import com.michael.roam.ui.theme.LocalRoamColors
 
 @Composable
-fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () -> Unit, showOnMap: (GeoPoint) -> Unit) {
+fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () -> Unit) {
     val members by api.members.collectAsStateWithLifecycle()
     val me by api.me.collectAsStateWithLifecycle()
     val settings by api.settings.collectAsStateWithLifecycle()
@@ -44,34 +46,32 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
     val fix = m.fix
 
     Page(m.name, onBack, bottom = {
-        MainButton("Message") { open(Route.Chat(m.node)) }
-        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fix != null) QuietButton("Show on map", Modifier.weight(1f)) { showOnMap(fix.point) }
             // The radio can't carry the question while it's away, and it isn't kept for later.
             QuietButton("Ask for location", Modifier.weight(1f), enabled = radio.state == LinkState.READY) { api.askLocation(m.node) }
+            MainButton("Message", Modifier.weight(1f)) { open(Route.Chat(m.node)) }
         }
     }) {
-        if (m.status.isNotBlank()) Body(m.status, Modifier.padding(bottom = 12.dp))
         WhereBlock(me, fix, settings.units, m.name, now)
 
-        Section("Details")
-        Line("Last heard", value = if (m.lastHeardMs > 0) age(m.lastHeardMs, now) else "Not yet")
-        Line("Reached through", value = when (val h = m.hops) {
-            null -> "Unknown"
-            0 -> "Directly"
-            1 -> "1 other radio"
-            else -> "$h other radios"
-        })
-        Line("Phone battery", value = m.phoneBattery?.let { "$it%" } ?: "Unknown")
-        Line("Radio battery", value = m.radioBattery?.let { "$it%" } ?: "Unknown")
-        fix?.accuracyM?.let { Line("Position accuracy", value = "Within ${distance(it.toDouble(), settings.units)}") }
-        fix?.altitudeM?.let { a -> Line("Altitude", value = if (settings.units == Units.FEET_MILES) "${(a * 3.28084).toInt()} ft" else "$a m") }
-        Line("Radio ID", value = m.node.nodeId())
-        Hairline()
-        SwitchLine("Mute messages", "An SOS from ${m.name} still comes through.", m.muted) { api.setMuted(m.node, it) }
-        if (members.size > 1) Line("Replace an old radio", detail = "If ${m.name} switched radios and is listed twice", onClick = { replacing = true })
-        Line("Remove from this phone", detail = "They come back if their radio is heard again", onClick = { removing = true })
+        CardGroup {
+            Line("Last seen", value = if (m.lastHeardMs > 0) age(m.lastHeardMs, now) else "Not yet")
+            Line("Signal", value = when (val h = m.hops) {
+                null -> "Unknown"
+                0 -> "Direct"
+                1 -> "Through 1 radio"
+                else -> "Through $h radios"
+            })
+            m.phoneBattery?.let { Line("Phone battery", value = "$it%") }
+            m.radioBattery?.let { Line("Radio battery", value = "$it%") }
+            fix?.accuracyM?.let { Line("Accuracy", value = "Within ${distance(it.toDouble(), settings.units)}") }
+            fix?.altitudeM?.let { a -> Line("Altitude", value = if (settings.units == Units.FEET_MILES) "${(a * 3.28084).toInt()} ft" else "$a m") }
+        }
+        CardGroup {
+            SwitchLine("Mute messages", "An SOS still comes through", m.muted) { api.setMuted(m.node, it) }
+            if (members.size > 1) Line("They got a new radio", detail = "Combine two entries for the same person", onClick = { replacing = true })
+            Line("Remove", titleColor = LocalRoamColors.current.sosText, onClick = { removing = true })
+        }
     }
 
     if (replacing) ReplaceDialog(m, members.filter { it.node != node }, onDismiss = { replacing = false }) { old ->
@@ -103,38 +103,35 @@ fun WhereBlock(
     quiet: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     arrow: Color = MaterialTheme.colorScheme.primary,
     ring: Color = MaterialTheme.colorScheme.outlineVariant,
-    dial: Dp = 200.dp,
+    dial: Dp = 220.dp,
 ) {
     val where = whereIs(me.fix, fix, units)
-    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (where == null) {
-            Text(if (fix == null) "No position yet" else "Distance unknown", style = MaterialTheme.typography.headlineMedium, color = ink)
+            Text(if (fix == null) "No location yet" else "Distance unknown", style = MaterialTheme.typography.headlineMedium, color = ink, textAlign = TextAlign.Center)
             Text(
-                if (fix == null) "$name hasn't shared a position that reached your radio."
-                else "Your phone hasn't found your own position yet, so there's nothing to measure from.",
-                style = MaterialTheme.typography.bodyLarge, color = quiet,
+                if (fix == null) "Ask $name for it, or wait until they're in range." else "Your phone is still looking for your own position.",
+                style = MaterialTheme.typography.bodyLarge, color = quiet, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
             )
-            if (fix != null) Text("Their position is from ${ageInSentence(fix.timeMs, now)}.", style = MaterialTheme.typography.bodyLarge, color = quiet)
+            if (fix != null) Text("Updated ${ageInSentence(fix.timeMs, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet)
             return@Column
         }
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            if (where.close) Text("Close by", style = MaterialTheme.typography.displayMedium, color = ink)
-            else Row {
-                Text(where.distance.value, style = MaterialTheme.typography.displayLarge, color = ink, modifier = Modifier.alignByBaseline())
-                Text(" ${where.distance.unit}", style = MaterialTheme.typography.headlineMedium, color = ink, modifier = Modifier.alignByBaseline())
-            }
-            val heading = me.headingDeg
-            val direction = when {
-                where.close -> "Too close for an arrow to be reliable"
-                heading != null -> "${compassWord(where.bearing).replaceFirstChar { it.uppercase() }}, ${turnWords(relativeDeg(where.bearing, heading.toDouble()))}"
-                else -> compassWord(where.bearing).replaceFirstChar { it.uppercase() }
-            }
-            Text(direction, style = MaterialTheme.typography.titleLarge, color = ink)
-            if (fix != null) Text("Position from ${ageInSentence(fix.timeMs, now)}", style = MaterialTheme.typography.bodyLarge, color = quiet)
-        }
+        val heading = me.headingDeg
         if (!where.close) {
+            Dial(where.bearing, heading, dial, arrow = arrow, ring = ring, mark = quiet)
             Spacer(Modifier.height(20.dp))
-            Dial(where.bearing, me.headingDeg, dial, Modifier.align(Alignment.CenterHorizontally), arrow = arrow, ring = ring, mark = quiet)
+        }
+        Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (where.close) "Close by" else where.distance.toString(), style = MaterialTheme.typography.displayMedium, color = ink)
+            Text(
+                when {
+                    where.close -> "Look around"
+                    heading != null -> turnWords(relativeDeg(where.bearing, heading.toDouble())).replaceFirstChar { it.uppercase() }
+                    else -> "To the ${compassWord(where.bearing)}"
+                },
+                style = MaterialTheme.typography.titleLarge, color = ink, textAlign = TextAlign.Center,
+            )
+            if (fix != null) Text("Updated ${ageInSentence(fix.timeMs, now)}", style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

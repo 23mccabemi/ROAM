@@ -2,6 +2,8 @@ package com.michael.roam.engine
 
 import com.michael.roam.model.*
 import com.michael.roam.radio.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -569,5 +571,26 @@ class RoamEngineTest {
     @Test fun `the search is passed through`() {
         ana.radio.scanning.value = true
         assertTrue(ana.engine.scanning.value)
+    }
+
+    @Test fun `the map hears about what people sent, and about nothing else`() {
+        crew()
+        val out = mutableListOf<ThreadId>()
+        val watching = CoroutineScope(time).launch { ana.engine.sent.collect { out += it } }
+        time.settle()
+        fun heard(action: () -> Unit): List<ThreadId> { out.clear(); action(); time.settle(); return out.toList() }
+        assertEquals(listOf(GROUP), heard { ana.engine.send(GROUP, "hi") })
+        assertEquals(listOf(bo.radio.node), heard { ana.engine.send(bo.radio.node, "psst") })
+        assertEquals(listOf(GROUP), heard { ana.at(34.0, -77.0) })
+        assertEquals(listOf(GROUP), heard { ana.engine.askEveryone() })
+        assertEquals(listOf(GROUP), heard { ana.engine.addPlace(PlaceKind.CAMP, "Camp", GeoPoint(34.0, -77.0), null) })
+        assertEquals(emptyList<ThreadId>(), heard { ana.engine.setStatus("resting"); time.advance(10 * SECOND) })
+        ana.radio.silent = true
+        assertEquals("not before the radio took it", emptyList<ThreadId>(), heard { ana.engine.send(GROUP, "wait") })
+        val id = ana.radio.sent.last().first
+        assertEquals(listOf(GROUP), heard { ana.radio.emit(RadioEvent.Sending(id)); ana.radio.emit(RadioEvent.Sending(id)) })
+        ana.radio.silent = false
+        assertTrue(GROUP in heard { ana.engine.startSos() })
+        watching.cancel()
     }
 }

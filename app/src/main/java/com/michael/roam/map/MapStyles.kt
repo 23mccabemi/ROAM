@@ -53,9 +53,9 @@ fun BaseMap.about() = when (this) {
 }
 
 internal fun styleJson(map: BaseMap, dark: Boolean): String = when (map) {
-    BaseMap.STREETS -> streets(if (dark) Night else Day)
-    BaseMap.TOPO -> raster("ROAM topographic", usgs("USGSTopo"), if (dark) TOPO_NIGHT else "", if (dark) "#101618" else "#f4f3ee")
-    BaseMap.SATELLITE -> raster("ROAM satellite", usgs("USGSImageryOnly"), if (dark) PHOTO_NIGHT else "", if (dark) "#101618" else "#dfe3e0")
+    BaseMap.STREETS -> streets(ink(dark))
+    BaseMap.TOPO -> raster("ROAM topographic", usgs("USGSTopo"), if (dark) TOPO_NIGHT else "", if (dark) "#18181b" else "#f4f3ee")
+    BaseMap.SATELLITE -> raster("ROAM satellite", usgs("USGSImageryOnly"), if (dark) PHOTO_NIGHT else "", if (dark) "#18181b" else "#dfe3e0")
 }
 
 private const val TOPO_NIGHT = ""","raster-brightness-max":0.55,"raster-saturation":-0.25,"raster-contrast":0.1"""
@@ -70,23 +70,26 @@ private fun raster(name: String, tiles: String, paint: String, ground: String) =
 ]}
 """.trim()
 
-private class Ink(
+internal class Ink(
     val ground: String, val town: String, val wood: String, val grass: String, val park: String, val sand: String, val ice: String, val water: String, val river: String,
     val building: String, val runway: String, val path: String, val road: String, val edge: String, val big: String, val bigEdge: String, val rail: String, val border: String,
     val text: String, val soft: String, val waterText: String, val halo: String,
 )
 
+/** Greys with a hint of green and blue where there are trees and water, so the people on top are the only strong colours. */
 private val Day = Ink(
-    ground = "#f5f5f1", town = "#efefea", wood = "#dbe6d3", grass = "#e6ecdc", park = "#dbe8d2", sand = "#f1ebd6", ice = "#fbfdfe", water = "#bcd6e2", river = "#a3c5d5",
-    building = "#e3e2db", runway = "#e0e2e2", path = "#8f7a58", road = "#ffffff", edge = "#d3d3cb", big = "#fbe8bd", bigEdge = "#d9bf85", rail = "#b9bbb9", border = "#97949c",
-    text = "#29343a", soft = "#5a666b", waterText = "#3f7189", halo = "#fbfbf9",
+    ground = "#f1f2f3", town = "#edeeef", wood = "#dfe7dd", grass = "#e6ebe3", park = "#dbe6d8", sand = "#eeebe3", ice = "#fafbfc", water = "#c5d6df", river = "#b7cbd6",
+    building = "#e5e6e8", runway = "#e2e3e5", path = "#a9a69e", road = "#ffffff", edge = "#dcdee0", big = "#ffffff", bigEdge = "#c9ccd0", rail = "#c3c5c8", border = "#a3a6aa",
+    text = "#3f4347", soft = "#6c7176", waterText = "#5f7d8c", halo = "#f7f8f8",
 )
 
 private val Night = Ink(
-    ground = "#151c1f", town = "#1a2225", wood = "#18261f", grass = "#19241f", park = "#1a2a21", sand = "#24251f", ice = "#26313a", water = "#0d2a38", river = "#174254",
-    building = "#20292d", runway = "#263034", path = "#8d7a5a", road = "#38454b", edge = "#101618", big = "#5a5238", bigEdge = "#151c1f", rail = "#414c51", border = "#69717a",
-    text = "#d5dee1", soft = "#98a6ab", waterText = "#6fa5bd", halo = "#12181b",
+    ground = "#1b1b1f", town = "#1d1d21", wood = "#1c211e", grass = "#1d211f", park = "#1e2521", sand = "#242321", ice = "#27292c", water = "#151f26", river = "#1b2830",
+    building = "#222226", runway = "#2a2a2e", path = "#55534e", road = "#303035", edge = "#19191c", big = "#3d3d43", bigEdge = "#1b1b1f", rail = "#38383d", border = "#5c5c62",
+    text = "#c8c9cc", soft = "#8f9094", waterText = "#6d8693", halo = "#1b1b1f",
 )
+
+internal fun ink(dark: Boolean) = if (dark) Night else Day
 
 private const val NAME = """["coalesce",["get","name:en"],["get","name:latin"],["get","name"]]"""
 private const val FONT = """"text-font":["Noto Sans Regular"]"""
@@ -104,8 +107,13 @@ private fun fill(id: String, layer: String, color: String, filter: String? = nul
 private fun line(id: String, layer: String, color: String, width: String, filter: String? = null, min: Int = 0, more: String = "", cap: String = "round") =
     """{"id":"$id","type":"line","source":"base","source-layer":"$layer"${if (min > 0) ""","minzoom":$min""" else ""}${filter?.let { ""","filter":$it""" } ?: ""},"layout":{"line-cap":"$cap","line-join":"round"},"paint":{"line-color":"$color","line-width":$width$more}}"""
 
+/**
+ * No icons are drawn, yet "icon-color" is set too. MapLibre's shader for names picks between the text's and the icon's
+ * colour, and on the emulator every name lost its green, which is what the icon's default black would give. Grey came
+ * out purple. With both the same, it doesn't matter which one a graphics driver takes.
+ */
 private fun text(id: String, layer: String, color: String, halo: String, size: String, filter: String? = null, min: Int = 0, max: Int = 0, field: String = NAME, layout: String = "") =
-    """{"id":"$id","type":"symbol","source":"base","source-layer":"$layer"${if (min > 0) ""","minzoom":$min""" else ""}${if (max > 0) ""","maxzoom":$max""" else ""}${filter?.let { ""","filter":$it""" } ?: ""},"layout":{"text-field":$field,$FONT,"text-size":$size,"text-max-width":8$layout},"paint":{"text-color":"$color","text-halo-color":"$halo","text-halo-width":1.4}}"""
+    """{"id":"$id","type":"symbol","source":"base","source-layer":"$layer"${if (min > 0) ""","minzoom":$min""" else ""}${if (max > 0) ""","maxzoom":$max""" else ""}${filter?.let { ""","filter":$it""" } ?: ""},"layout":{"text-field":$field,$FONT,"text-size":$size,"text-max-width":8$layout},"paint":{"icon-color":"$color","text-color":"$color","text-halo-color":"$halo","text-halo-width":1.4}}"""
 
 private const val ALONG = ""","symbol-placement":"line","symbol-spacing":320"""
 

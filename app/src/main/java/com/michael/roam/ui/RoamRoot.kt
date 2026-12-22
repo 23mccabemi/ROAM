@@ -21,7 +21,24 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -123,6 +140,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val now = LocalNow.current
+    var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
     var showMap by remember { mutableIntStateOf(0) }
     /** Set by joining or starting a group here, so an existing user never sees the radio step. */
     var radioStep by rememberSaveable { mutableStateOf(false) }
@@ -141,11 +159,18 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
 
     val showOnMap: (GeoPoint) -> Unit = { p ->
         stack.home()
+        tab = Tab.MAP
         control.following = false
         control.goTo(p, 16.0)
         showMap++
     }
-    val open: (Route) -> Unit = { r -> stack.open(if (r == Route.SosSend && api.mySos.value != null) Route.MySos else r) }
+    /** Chat and Settings are tabs, so opening one switches to it. */
+    val toTab: (Route) -> Boolean = { r ->
+        val t = when (r) { Route.Messages -> Tab.CHAT; Route.Settings -> Tab.SETTINGS; else -> null }
+        if (t != null) { stack.home(); tab = t }
+        t != null
+    }
+    val open: (Route) -> Unit = { r -> if (!toTab(r)) stack.open(if (r == Route.SosSend && api.mySos.value != null) Route.MySos else r) }
     val sendSos = {
         api.startSos()
         stack.drop(Route.SosSend)
@@ -155,18 +180,19 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     LaunchedEffect(crew == null) {
         if (crew == null) {
             stack.home()
+            tab = Tab.MAP
             store.clearDrafts()
         }
     }
     LaunchedEffect(link, setup) {
         if (link != null && !setup) {
-            Route.decode(link)?.let { stack.jump(it) }
+            Route.decode(link)?.let { if (!toTab(it)) stack.jump(it) }
             onLinkHandled()
         }
     }
 
-    // The compass costs power, so it runs only while an arrow is on screen.
-    val aiming = incoming != null || route is Route.Person || route is Route.SosFrom
+    // The compass costs power, so it runs only while an arrow or my beam is on screen.
+    val aiming = (route == null && tab == Tab.MAP && !setup) || incoming != null || route is Route.Person || route is Route.SosFrom
     LifecycleResumeEffect(aiming) {
         if (aiming) api.setCompass(true)
         onPauseOrDispose { if (aiming) api.setCompass(false) }
@@ -202,9 +228,20 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
                     crew == null -> GroupStep(api) { radioStep = true }
                     radioStep -> RadioStep(api) { radioStep = false }
                     else -> {
-                        // The map stays alive under the other screens, so coming back is instant.
-                        Box(Modifier.fillMaxSize().then(if (route != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                            HomeScreen(api, slots, control, store, hold, dark, covered = route != null || incoming != null, showMap = showMap, open = open, onSos = sendSos, say = say)
+                        Column(Modifier.fillMaxSize().then(if (route != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                            Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
+                                // The map stays alive under everything else, so coming back is instant.
+                                Box(Modifier.fillMaxSize().then(if (tab != Tab.MAP) Modifier.clearAndSetSemantics {} else Modifier)) {
+                                    HomeScreen(api, slots, control, store, hold, dark, covered = route != null || incoming != null || tab != Tab.MAP, showMap = showMap, open = open, onSos = sendSos, say = say)
+                                }
+                                BackHandler(enabled = tab != Tab.MAP) { tab = Tab.MAP }
+                                if (tab != Tab.MAP) states.SaveableStateProvider(tab.name) {
+                                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                        if (tab == Tab.CHAT) MessagesScreen(api, store, open) else SettingsScreen(api, slots, open)
+                                    }
+                                }
+                            }
+                            Tabs(tab, api) { tab = it }
                         }
                         BackHandler(enabled = route != null) { stack.back() }
                         AnimatedContent(
@@ -238,7 +275,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
                 onSilence = { api.silenceSos(incoming.node) },
             )
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 76.dp)) { data ->
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 88.dp)) { data ->
             Snackbar(data, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
         }
     }
@@ -250,9 +287,10 @@ private fun Screen(
     showOnMap: (GeoPoint) -> Unit, sendSos: () -> Unit,
 ) {
     when (route) {
-        Route.Messages -> MessagesScreen(api, store, hold, open, back, sendSos)
+        // These two are tabs and never reach the stack.
+        Route.Messages, Route.Settings -> Unit
         is Route.Chat -> ChatScreen(api, route.id, store, visible, open, back, showOnMap)
-        is Route.Person -> PersonScreen(api, route.node, open, back, showOnMap)
+        is Route.Person -> PersonScreen(api, route.node, open, back)
         Route.You -> YouScreen(api, back)
         is Route.Mark -> MarkScreen(api, route.point, back, onDone = showOnMap)
         is Route.PlaceInfo -> PlaceScreen(api, route.id, back, showOnMap)
@@ -261,7 +299,6 @@ private fun Screen(
         is Route.SosFrom -> SosFromScreen(api, route.node, open, back, showOnMap)
         Route.Group -> GroupScreen(api, open, back, onLeave = api::leaveCrew)
         Route.Radio -> RadioScreen(api, back)
-        Route.Settings -> SettingsScreen(api, slots, open, back)
         Route.OfflineMaps -> {
             val settings by api.settings.collectAsStateWithLifecycle()
             val me by api.me.collectAsStateWithLifecycle()
@@ -269,5 +306,35 @@ private fun Screen(
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { slots.offlineMaps(settings.baseMap, me, back) }
         }
         Route.About -> AboutScreen(back)
+    }
+}
+
+private enum class Tab(val label: String, val icon: ImageVector, val on: ImageVector) {
+    MAP("Map", Icons.Outlined.Map, Icons.Filled.Map),
+    CHAT("Chat", Icons.Outlined.ChatBubbleOutline, Icons.Filled.ChatBubble),
+    SETTINGS("Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
+}
+
+@Composable
+private fun Tabs(current: Tab, api: RoamApi, onPick: (Tab) -> Unit) {
+    val threads by api.threads.collectAsStateWithLifecycle()
+    val unread = threads.filter { !it.muted }.sumOf { it.unread }
+    val c = MaterialTheme.colorScheme
+    NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
+        Tab.entries.forEach { t ->
+            NavigationBarItem(
+                selected = t == current, onClick = { onPick(t) },
+                icon = {
+                    BadgedBox(badge = {
+                        if (t == Tab.CHAT && unread > 0) Badge(containerColor = c.primary, contentColor = c.onPrimary) { Text(if (unread > 99) "99+" else "$unread") }
+                    }) { Icon(if (t == current) t.on else t.icon, contentDescription = null) }
+                },
+                label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = c.primary, selectedTextColor = c.primary, indicatorColor = Color.Transparent,
+                    unselectedIconColor = c.onSurfaceVariant, unselectedTextColor = c.onSurfaceVariant,
+                ),
+            )
+        }
     }
 }

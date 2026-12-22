@@ -27,7 +27,7 @@ import com.michael.roam.ui.parts.Hairline
 import com.michael.roam.ui.parts.Line
 import com.michael.roam.ui.parts.LocalNow
 import com.michael.roam.ui.parts.MainButton
-import com.michael.roam.ui.parts.Section
+import com.michael.roam.ui.parts.CardGroup
 import com.michael.roam.ui.parts.SwitchLine
 import com.michael.roam.ui.parts.TextAction
 
@@ -49,39 +49,39 @@ fun UpdateSection(auto: Boolean, onAuto: (Boolean) -> Unit) {
 
 @Composable
 internal fun UpdatePanel(version: String, state: UpdateState, lastCheck: Long, auto: Boolean, onAuto: (Boolean) -> Unit, onCheck: () -> Unit, onInstall: () -> Unit) {
-    Section("Updates")
-    val checked = if (lastCheck == 0L) "Not checked yet" else "Last checked ${inSentence(ageInSentence(lastCheck, LocalNow.current))}"
-    val idle = state !is UpdateState.Checking && state !is UpdateState.Downloading && state !is UpdateState.Installing
-    Line("Version $version", detail = if (state is UpdateState.UpToDate) "Up to date. $checked" else checked, trailing = {
-        if (idle) TextAction("Check now", onClick = onCheck)
-    })
-    when (state) {
-        UpdateState.Idle, UpdateState.UpToDate -> Unit
-        UpdateState.Checking -> Say("Checking")
-        is UpdateState.Offered -> {
-            Say("Version ${state.version} is available. ROAM only downloads by itself on Wi-Fi.")
-            Notes(state.notes)
-            MainButton("Download, ${state.megabytes} MB", Modifier.padding(horizontal = Gutter, vertical = 8.dp), onClick = onCheck)
+    CardGroup("Updates") {
+        val checked = if (lastCheck == 0L) "Not checked yet" else "Last checked ${inSentence(ageInSentence(lastCheck, LocalNow.current))}"
+        val idle = state !is UpdateState.Checking && state !is UpdateState.Downloading && state !is UpdateState.Installing
+        Line("Version $version", detail = if (state is UpdateState.UpToDate) "Up to date. $checked" else checked, trailing = {
+            if (idle) TextAction("Check now", onClick = onCheck)
+        })
+        when (state) {
+            UpdateState.Idle, UpdateState.UpToDate -> Unit
+            UpdateState.Checking -> Say("Checking")
+            is UpdateState.Offered -> {
+                Say("Version ${state.version} is available. ROAM only downloads by itself on Wi-Fi.")
+                Notes(state.notes)
+                MainButton("Download, ${state.megabytes} MB", Modifier.padding(horizontal = Gutter, vertical = 8.dp), onClick = onCheck)
+            }
+            is UpdateState.Downloading -> {
+                Say("Downloading version ${state.version}")
+                LinearProgressIndicator(
+                    progress = { state.progress }, trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 10.dp),
+                )
+            }
+            is UpdateState.Ready -> {
+                Say("Version ${state.version} is ready.")
+                Notes(state.notes)
+                if (state.problem != null) Say(state.problem)
+                MainButton("Install", Modifier.padding(horizontal = Gutter, vertical = 8.dp), onClick = onInstall)
+                Quiet("ROAM closes while it installs. Open it again afterwards so your radio reconnects.")
+            }
+            is UpdateState.Installing -> Say("Installing version ${state.version}. ROAM will close.")
+            is UpdateState.Failed -> Say(state.reason)
         }
-        is UpdateState.Downloading -> {
-            Say("Downloading version ${state.version}")
-            LinearProgressIndicator(
-                progress = { state.progress }, trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 10.dp),
-            )
-        }
-        is UpdateState.Ready -> {
-            Say("Version ${state.version} is ready.")
-            Notes(state.notes)
-            if (state.problem != null) Say(state.problem)
-            MainButton("Install", Modifier.padding(horizontal = Gutter, vertical = 8.dp), onClick = onInstall)
-            Quiet("ROAM closes while it installs. Open it again afterwards so your radio reconnects.")
-        }
-        is UpdateState.Installing -> Say("Installing version ${state.version}. ROAM will close.")
-        is UpdateState.Failed -> Say(state.reason)
+        SwitchLine("Update automatically", "Downloads on Wi-Fi. You choose when to install.", auto, onAuto)
     }
-    Hairline()
-    SwitchLine("Update automatically", "Looks for new versions and downloads them on Wi-Fi. You choose when to install.", auto, onAuto)
 }
 
 /** "Last checked Dec 3" needs an "on". */
@@ -120,6 +120,5 @@ internal fun UpdateStrip(state: UpdateState.Ready, modifier: Modifier = Modifier
             Text(state.problem ?: "ROAM ${state.version} is ready", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
             TextAction("Install", onClick = onInstall)
         }
-        Hairline(0.dp)
     }
 }

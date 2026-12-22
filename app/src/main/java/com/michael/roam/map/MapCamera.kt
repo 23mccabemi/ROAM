@@ -44,14 +44,26 @@ class MapCamera internal constructor(private val prefs: SharedPreferences?, priv
         request { View(point, zoom) }
     }
 
-    fun fit(points: List<GeoPoint>) {
+    fun fit(points: List<GeoPoint>) { fit(points, 16.0) }
+
+    /** Closer than [fit] goes, to part people who stand in one spot. */
+    internal fun partCrowd(points: List<GeoPoint>) { fit(points, 18.5) }
+
+    private fun fit(points: List<GeoPoint>, maxZoom: Double) {
         if (points.isEmpty()) return
         following = false
         request { c ->
             val w = c.widthDp - (padding[0] + padding[2]) / density - 2 * MARGIN_DP
             val h = c.heightDp - (padding[1] + padding[3]) / density - 2 * MARGIN_DP
-            fitView(points, w, h)
+            fitView(points, w, h, maxZoom)
         }
+    }
+
+    /** Turns the map so that north is up. */
+    internal fun north() {
+        val now = map?.cameraPosition ?: return
+        val target = now.target ?: return
+        move(View(GeoPoint(target.latitude, target.longitude), headingFor ?: now.zoom), animate = true, turn = true)
     }
 
     /** For following: keeps the zoom. */

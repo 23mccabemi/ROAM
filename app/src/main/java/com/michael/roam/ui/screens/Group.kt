@@ -28,6 +28,7 @@ import com.michael.roam.engine.RoamApi
 import com.michael.roam.model.GROUP
 import com.michael.roam.ui.*
 import com.michael.roam.ui.parts.*
+import com.michael.roam.ui.theme.LocalRoamColors
 
 @Composable
 fun GroupScreen(api: RoamApi, open: (Route) -> Unit, onBack: () -> Unit, onLeave: () -> Unit) {
@@ -39,27 +40,27 @@ fun GroupScreen(api: RoamApi, open: (Route) -> Unit, onBack: () -> Unit, onLeave
     var leaving by rememberSaveable { mutableStateOf(false) }
     val crew = current ?: return
     Page(crew.name.ifBlank { "Group" }, onBack) {
-        Body("To add someone, let them scan this in ROAM or the Meshtastic app.")
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Qr(crew.inviteLink, Modifier.widthIn(max = 300.dp).fillMaxWidth())
+        Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Scan to join", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Qr(crew.inviteLink, Modifier.widthIn(max = 240.dp).fillMaxWidth())
         }
-        Small("Anyone with this code can read the group's messages and see everyone's location. Only give it to people you trust.", Modifier.padding(top = 12.dp, bottom = 8.dp))
-        QuietButton("Send the invite another way", Modifier.padding(horizontal = Gutter)) {
+        MainButton("Share invite link", Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, crew.inviteLink)
             context.open(Intent.createChooser(send, "Invite to ${crew.name}"))
         }
+        Small("Anyone with this invite can read messages and see locations. Only share it with people you trust.")
 
-        Section("People")
-        Line("${me.name} (you)", leading = { Avatar(me.name, me.color) }, onClick = { open(Route.You) })
-        members.sortedBy { it.name.lowercase() }.forEach { m ->
-            Hairline(76.dp)
-            Line(m.name, detail = m.status.ifBlank { null }, leading = { Avatar(m.name, m.color) }, onClick = { open(Route.Person(m.node)) })
+        CardGroup("${members.size + 1} people") {
+            Line("${me.name} (you)", leading = { Avatar(me.name, me.color) }, onClick = { open(Route.You) })
+            members.sortedBy { it.name.lowercase() }.forEach { m ->
+                Line(m.name, detail = m.status.ifBlank { null }, leading = { Avatar(m.name, m.color) }, onClick = { open(Route.Person(m.node)) })
+            }
         }
-
-        Section("Group")
-        SwitchLine("Mute group messages", "An SOS still comes through.", threads.firstOrNull { it.id == GROUP }?.muted ?: false) { api.setMuted(GROUP, it) }
-        Line("Leave group", detail = "Also the way to join a different one", onClick = { leaving = true })
+        CardGroup {
+            SwitchLine("Mute group messages", "An SOS still comes through", threads.firstOrNull { it.id == GROUP }?.muted ?: false) { api.setMuted(GROUP, it) }
+            Line("Leave group", titleColor = LocalRoamColors.current.sosText, onClick = { leaving = true })
+        }
     }
     if (leaving) Confirm(
         "Leave ${crew.name}?",

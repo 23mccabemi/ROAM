@@ -1,8 +1,6 @@
 package com.michael.roam.ui
 
 import android.app.Application
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,30 +8,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.michael.roam.map.BubblePreview
 import com.michael.roam.model.*
 import com.michael.roam.ui.parts.LocalRedNight
 import com.michael.roam.ui.parts.Page
-import com.michael.roam.ui.parts.Section
+import com.michael.roam.ui.parts.CardGroup
 import com.michael.roam.ui.parts.SosHold
 import com.michael.roam.ui.parts.SwitchLine
 import com.michael.roam.ui.parts.nightRed
 import com.michael.roam.ui.screens.*
 import com.michael.roam.ui.theme.RoamTheme
-import com.michael.roam.ui.theme.memberColor
 import java.io.File
-import kotlin.math.cos
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -110,6 +100,20 @@ class ScreensTest {
         app("home_no_location", FakeRoam.hikers().apply { me.value = me.value.copy(fix = null, locationProblem = LocationProblem.NO_PERMISSION) })
     }
 
+    @Test fun personCard() {
+        both("person_card") {
+            val api = remember { FakeRoam.hikers() }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                HomePreview(api, FakeRoam.ANA)
+                PersonCard(api.members.value.first { it.node == FakeRoam.ANA }, api.me.value, Units.FEET_MILES, true, Modifier.align(androidx.compose.ui.Alignment.BottomCenter), {}, {}, {})
+            }
+        }
+        shot("person_card_small_font20", small = true, font = 2f) {
+            val api = remember { FakeRoam.hikers() }
+            PersonCard(api.members.value.first { it.node == FakeRoam.WREN }, api.me.value, Units.FEET_MILES, true, Modifier, {}, {}, {})
+        }
+    }
+
     @Test fun peopleList() = shot("people_rows") {
         val api = remember { FakeRoam.hikers() }
         androidx.compose.foundation.layout.Column {
@@ -119,19 +123,20 @@ class ScreensTest {
 
     @Test fun person() {
         val api = FakeRoam.hikers()
-        both("person_no_compass") { PersonScreen(api, FakeRoam.ANA, {}, {}, {}) }
+        both("person_no_compass") { PersonScreen(api, FakeRoam.ANA, {}, {}) }
         val turned = FakeRoam.hikers().apply { me.value = me.value.copy(headingDeg = 80f) }
-        both("person_compass") { PersonScreen(turned, FakeRoam.DEV, {}, {}, {}) }
-        shot("person_close") { PersonScreen(api, FakeRoam.WREN, {}, {}, {}) }
-        shot("person_no_position") { PersonScreen(api, FakeRoam.THEO, {}, {}, {}) }
-        shot("person_details", tall = true) { PersonScreen(api, FakeRoam.LUIS, {}, {}, {}) }
-        shot("person_small_font20", small = true, font = 2f) { PersonScreen(api, FakeRoam.ANA, {}, {}, {}) }
-        shot("person_gone") { PersonScreen(api, 1, {}, {}, {}) }
+        both("person_compass") { PersonScreen(turned, FakeRoam.DEV, {}, {}) }
+        shot("person_close") { PersonScreen(api, FakeRoam.WREN, {}, {}) }
+        shot("person_no_position") { PersonScreen(api, FakeRoam.THEO, {}, {}) }
+        shot("person_details", tall = true) { PersonScreen(api, FakeRoam.LUIS, {}, {}) }
+        shot("person_small_font20", small = true, font = 2f) { PersonScreen(api, FakeRoam.ANA, {}, {}) }
+        shot("person_gone") { PersonScreen(api, 1, {}, {}) }
     }
 
     @Test fun messages() {
         val api = FakeRoam.hikers()
-        both("messages") { MessagesScreen(api, store(), SosHold(), {}, {}, {}) }
+        both("messages") { MessagesScreen(api, store(), {}) }
+        shot("messages_empty") { MessagesScreen(FakeRoam.hikers().apply { members.value = emptyList(); threads.value = threads.value.filter { it.id == GROUP } }, store(), {}) }
     }
 
     @Test fun thread() {
@@ -216,8 +221,8 @@ class ScreensTest {
 
     @Test fun settings() {
         val api = FakeRoam.hikers()
-        both("settings", tall = true) { SettingsScreen(api, FakeSlots, {}, {}) }
-        shot("settings_small_font20", small = true, font = 2f) { SettingsScreen(api, FakeSlots, {}, {}) }
+        both("settings", tall = true) { SettingsScreen(api, FakeSlots, {}) }
+        shot("settings_small_font20", small = true, font = 2f) { SettingsScreen(api, FakeSlots, {}) }
         shot("about", tall = true) { AboutScreen {} }
         val back = FakeRoam.hikers().apply { me.value = me.value.copy(status = "Heading back") }
         both("you") { YouScreen(back) {} }
@@ -251,38 +256,22 @@ val FakeSlots = Slots(
     map = { scene, modifier -> DrawnMap(scene, modifier) },
     offlineMaps = { _, _, back -> Page("Offline maps", back) {} },
     updateSection = { auto, onAuto ->
-        Section("App updates")
-        SwitchLine("Update automatically", "Stand-in for the update section", auto, onAuto)
+        CardGroup("Updates") { SwitchLine("Update automatically", "Stand-in for the update section", auto, onAuto) }
     },
     updateBanner = {},
 )
 
-/** A stand-in for the native map: water, a road, contours, and people where they'd be. */
+/** The app's own bubbles over a drawn map, because the native map can't run in tests. */
 @Composable
 private fun DrawnMap(s: MapScene, modifier: Modifier) {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium.copy(color = if (s.dark) Color(0xFFE5EBEC) else Color(0xFF151C1F))
-    val land = if (s.dark) Color(0xFF1A2220) else Color(0xFFE9EDE2)
-    val water = if (s.dark) Color(0xFF13262E) else Color(0xFFBFD9E3)
-    val line = if (s.dark) Color(0xFF2B3632) else Color(0xFFD3D9C6)
-    val road = if (s.dark) Color(0xFF3A4542) else Color.White
-    Canvas(modifier.background(land)) {
-        val w = size.width
-        val h = size.height
-        drawPath(Path().apply { moveTo(0f, 0f); lineTo(w * .3f, 0f); cubicTo(w * .1f, h * .3f, w * .35f, h * .5f, w * .12f, h); lineTo(0f, h); close() }, water)
-        for (i in 1..7) drawCircle(line, w * .11f * i, Offset(w * .72f, h * .38f), style = Stroke(1.5.dp.toPx()))
-        drawPath(Path().apply { moveTo(w * .45f, 0f); cubicTo(w * .6f, h * .3f, w * .4f, h * .5f, w * .7f, h) }, road, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
-        val me = s.me.fix?.point ?: return@Canvas
-        val mid = Offset(w / 2, h * .42f)
-        val scale = w / 0.016
-        fun at(p: GeoPoint) = Offset((mid.x + (p.lon - me.lon) * cos(Math.toRadians(me.lat)) * scale).toFloat(), (mid.y - (p.lat - me.lat) * scale).toFloat())
-        s.places.forEach { p -> val o = at(p.point); drawRect(Color(0xFF14566E), o - Offset(7.dp.toPx(), 7.dp.toPx()), androidx.compose.ui.geometry.Size(14.dp.toPx(), 14.dp.toPx())); drawText(measurer, p.name, o + Offset(12.dp.toPx(), -8.dp.toPx()), style) }
-        s.members.forEach { m ->
-            val o = at(m.fix?.point ?: return@forEach)
-            if (o.x < 0 || o.y < 0 || o.x > w - 90.dp.toPx() || o.y > h - 30.dp.toPx()) return@forEach
-            drawCircle(Color.White, 14.dp.toPx(), o); drawCircle(memberColor(m.color).first, 12.dp.toPx(), o)
-            drawText(measurer, m.name.substringBefore(' '), o + Offset(18.dp.toPx(), -8.dp.toPx()), style)
-        }
-        drawCircle(Color.White, 10.dp.toPx(), mid); drawCircle(Color(0xFF14566E), 7.dp.toPx(), mid)
-    }
+    BubblePreview(
+        modifier = modifier, me = s.me, members = s.members, places = s.places, sos = s.sos, unread = s.unread, selected = s.selected,
+        center = s.me.fix?.point ?: s.members.firstNotNullOfOrNull { it.fix }?.point ?: GeoPoint(34.05, -77.9), zoom = 14.6, dark = s.dark, contentPadding = s.contentPadding,
+    )
 }
+
+@Composable
+private fun HomePreview(api: FakeRoam, selected: Long) = BubblePreview(
+    modifier = Modifier.fillMaxSize(), me = api.me.value, members = api.members.value, places = api.places.value, sos = emptyList(), unread = emptySet(), selected = selected,
+    center = api.members.value.first { it.node == selected }.fix!!.point, zoom = 15.5, dark = com.michael.roam.ui.theme.LocalRoamColors.current.dark, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+)

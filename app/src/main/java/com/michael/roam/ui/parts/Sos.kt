@@ -6,20 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -31,13 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.michael.roam.ui.theme.LocalRoamColors
@@ -105,29 +101,25 @@ fun Modifier.holdToSend(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit): M
     }
 }
 
-/** SOS on the left, the screen's own main button on the right. The same bar on Map and Messages. */
+/** Floats over the map. Quiet until it's pressed, then fills with red from the bottom as it's held. */
 @Composable
-fun BottomBar(hold: SosHold, onSosTap: () -> Unit, onSos: () -> Unit, main: @Composable RowScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.navigationBarsPadding()) {
-            Hairline(0.dp)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                SosButton(hold, onSosTap, onSos)
-                Spacer(Modifier.width(12.dp))
-                main()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SosButton(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit) {
+fun SosFab(hold: SosHold, onTap: () -> Unit, onSend: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalRoamColors.current
+    // Measured in dp, so the letters stay inside the circle at any text size.
+    val letters = with(LocalDensity.current) { 16.dp.toSp() }
     Box(
-        Modifier.widthIn(min = 96.dp).heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium).background(c.sos).holdToSend(hold, onTap, onSend).padding(horizontal = 16.dp),
+        modifier.size(56.dp).shadow(6.dp, CircleShape).background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                val top = size.height * (1f - hold.progress)
+                drawRect(c.sos, topLeft = Offset(0f, top), size = Size(size.width, size.height - top))
+            }
+            .holdToSend(hold, onTap, onSend),
         contentAlignment = Alignment.Center,
     ) {
-        Text("SOS", style = MaterialTheme.typography.titleLarge, color = c.onSos, modifier = Modifier.clearAndSetSemantics {})
+        Text(
+            "SOS", style = MaterialTheme.typography.titleMedium.copy(fontSize = letters, fontWeight = FontWeight.Bold), maxLines = 1,
+            color = if (hold.progress > 0.45f) c.onSos else c.sosText, modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 
@@ -152,7 +144,7 @@ fun HoldOverlay(hold: SosHold, enabled: Boolean) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = Gutter)) {
             Box(contentAlignment = Alignment.Center) {
                 HoldRing(p, Modifier.size(200.dp), track = MaterialTheme.colorScheme.outlineVariant, fill = c.sos)
-                Text("SOS", style = MaterialTheme.typography.displayMedium, color = c.sos)
+                Text("SOS", style = MaterialTheme.typography.displayMedium, color = c.sosText)
             }
             Spacer(Modifier.height(28.dp))
             Text("Keep holding to send", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)

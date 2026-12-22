@@ -3,16 +3,12 @@ package com.michael.roam.map
 import com.michael.roam.model.GeoPoint
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapMathTest {
     private val town = GeoPoint(34.2257, -77.9447)
-
-    private fun apartDp(a: GeoPoint, b: GeoPoint, zoom: Double) =
-        kotlin.math.hypot((worldX(a.lon) - worldX(b.lon)) * worldDp(zoom), (worldY(a.lat) - worldY(b.lat)) * worldDp(zoom))
 
     @Test fun mercatorGoesBothWays() {
         for (p in listOf(town, GeoPoint(0.0, 0.0), GeoPoint(-54.8, -68.3), GeoPoint(71.2, 179.9))) {
@@ -49,10 +45,11 @@ class MapMathTest {
         assertTrue(fitView(ends, -50.0, 10.0)!!.zoom >= 1.0)
     }
 
-    @Test fun accuracyRing() {
-        val ring = groundCircle(town, 100.0)
-        assertEquals(ring.first(), ring.last())
-        for (p in ring) assertEquals(100.0, com.michael.roam.ui.distanceM(town, p), 0.5)
+    @Test fun lengthOnScreen() {
+        // The same step measured through the projection.
+        val north = GeoPoint(34.2267, -77.9447)
+        val dp = (worldY(town.lat) - worldY(north.lat)) * worldDp(16.0)
+        assertEquals(dp, com.michael.roam.ui.distanceM(town, north) * dpPerMeter(town.lat, 16.0), dp * 0.01)
     }
 
     @Test fun ageing() {
@@ -65,32 +62,5 @@ class MapMathTest {
         assertEquals(Freshness.OLD, at(30))
         // A sender whose clock is ahead.
         assertEquals(Freshness.FRESH, at(-3))
-    }
-
-    @Test fun apartStaysPut() {
-        val b = bunches(listOf(Pin(1, town), Pin(2, GeoPoint(34.3, -77.9))), emptyList(), 12.0)
-        assertEquals(2, b.size)
-        assertEquals(listOf(town), b[0].spread)
-    }
-
-    @Test fun togetherSpreadsOut() {
-        for (n in 2..6) {
-            val b = bunches(List(n) { Pin(it, town) }, emptyList(), 15.0).single()
-            val s = b.spread!!
-            for (i in 0 until n) for (j in 0 until i) assertTrue("$n: ${apartDp(s[i], s[j], 15.0)}", apartDp(s[i], s[j], 15.0) >= 38)
-        }
-    }
-
-    @Test fun crowdIsCountedUntilZoomedIn() {
-        val crowd = List(9) { Pin(it, town) }
-        assertNull(bunches(crowd, emptyList(), 13.0).single().spread)
-        assertEquals(9, bunches(crowd, emptyList(), 17.0).single().spread!!.size)
-    }
-
-    @Test fun someoneAtMySpotMovesAside() {
-        val b = bunches(listOf(Pin(1, town)), listOf(town), 15.0).single()
-        assertNotEquals(town, b.spread!!.single())
-        assertTrue(apartDp(town, b.spread!!.single(), 15.0) >= 38)
-        assertEquals(town, b.points.single())
     }
 }

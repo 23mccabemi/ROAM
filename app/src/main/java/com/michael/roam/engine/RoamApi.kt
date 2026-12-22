@@ -25,6 +25,8 @@ interface RoamApi {
     val scanning: StateFlow<Boolean>
     /** A member who looks like the same person on a new radio: old node to new node. */
     val samePerson: StateFlow<Pair<Member, Member>?>
+    /** The radio has just sent something from this phone: the person it's for, or [GROUP]. Only for the map's animation. */
+    val sent: SharedFlow<ThreadId>
     /** Short confirmations and errors for a snackbar. */
     val notices: SharedFlow<String>
 

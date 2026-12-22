@@ -2,18 +2,28 @@ package com.michael.roam.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.michael.roam.BuildConfig
 import com.michael.roam.engine.RoamApi
 import com.michael.roam.model.*
 import com.michael.roam.ui.*
 import com.michael.roam.ui.parts.*
+import com.michael.roam.ui.theme.LocalRoamColors
 
 private enum class Pick { PACE, THEME, UNITS }
 
@@ -39,44 +49,38 @@ private fun paceDetail(p: LocationPace, units: Units): String {
     return "When you've moved ${distance(p.minMeters.toDouble(), units)}, at most every $time"
 }
 
+/** The Settings tab. */
 @Composable
-fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit) {
     val s by api.settings.collectAsStateWithLifecycle()
     val me by api.me.collectAsStateWithLifecycle()
     val crew by api.crew.collectAsStateWithLifecycle()
     val radio by api.radio.collectAsStateWithLifecycle()
     var pick by rememberSaveable { mutableStateOf<Pick?>(null) }
+    val notify = rememberAsk(Need.NOTIFICATIONS) { api.permissionsChanged() }
 
-    Page("Settings", onBack) {
-        Line(me.name.ifBlank { "You" }, detail = "Your name, color and status", leading = { Avatar(me.name, me.color) }, onClick = { open(Route.You) })
-        Hairline()
-        Line("Group", detail = crew?.name, onClick = { open(Route.Group) })
-        Hairline()
-        Line("Radio", detail = stripFor(radio, emptyList(), 0, 0L).text, onClick = { open(Route.Radio) })
-
-        Section("Location")
-        SwitchLine("Share my location", if (me.sharing) "Your group can see where you are." else "Only an SOS sends your position.", me.sharing) { api.setSharing(it) }
-        Hairline()
-        Line("How often", value = paceName(s.pace), detail = paceDetail(s.pace, s.units), onClick = { pick = Pick.PACE })
-
-        val notify = rememberAsk(Need.NOTIFICATIONS) { api.permissionsChanged() }
-        if (!notify.granted) {
-            Section("Notifications")
-            Line("Notifications are off", detail = "You won't see messages or who sent an SOS unless ROAM is open. Tap to allow them.", onClick = notify.request)
+    Page("Settings", null) {
+        CardGroup {
+            Line(me.name.ifBlank { "You" }, detail = me.status.ifBlank { "Name, color and status" }, leading = { Avatar(me.name, me.color, 52.dp) }, onClick = { open(Route.You) })
         }
-
-        Section("Display")
-        Line("Theme", value = themeName(s.theme), onClick = { pick = Pick.THEME })
-        Hairline()
-        Line("Units", value = unitsName(s.units), onClick = { pick = Pick.UNITS })
-
-        Section("Maps")
-        Line("Offline maps", detail = "Save an area before you lose signal", onClick = { open(Route.OfflineMaps) })
-
+        CardGroup {
+            Line("Group", detail = crew?.name, leading = { RowIcon(Icons.Outlined.Group) }, onClick = { open(Route.Group) })
+            Line("Radio", detail = stripFor(radio, emptyList(), 0, 0L).text, leading = { RowIcon(Icons.Outlined.Sensors) }, onClick = { open(Route.Radio) })
+            if (!notify.granted) Line("Notifications are off", detail = "Tap to turn them on", leading = { RowIcon(Icons.Outlined.NotificationsOff, LocalRoamColors.current.caution) }, onClick = notify.request)
+        }
+        CardGroup("Location") {
+            SwitchLine("Share my location", if (me.sharing) "Your group can see you" else "Only an SOS sends where you are", me.sharing) { api.setSharing(it) }
+            Line("How often", value = paceName(s.pace), onClick = { pick = Pick.PACE })
+        }
+        CardGroup("App") {
+            Line("Offline maps", detail = "Save an area before you lose signal", leading = { RowIcon(Icons.Outlined.DownloadForOffline) }, onClick = { open(Route.OfflineMaps) })
+            Line("Theme", value = themeName(s.theme), leading = { RowIcon(Icons.Outlined.DarkMode) }, onClick = { pick = Pick.THEME })
+            Line("Units", value = unitsName(s.units), leading = { RowIcon(Icons.Outlined.Straighten) }, onClick = { pick = Pick.UNITS })
+        }
         slots.updateSection(s.autoUpdate) { on -> api.changeSettings { it.copy(autoUpdate = on) } }
-
-        Section("About")
-        Line("About ROAM", value = BuildConfig.VERSION_NAME, onClick = { open(Route.About) })
+        CardGroup {
+            Line("About ROAM", value = BuildConfig.VERSION_NAME, leading = { RowIcon(Icons.Outlined.Info) }, onClick = { open(Route.About) })
+        }
     }
 
     val close = { pick = null }
@@ -102,8 +106,8 @@ fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit, onBack: ()
 }
 
 private fun unitsName(u: Units) = when (u) {
-    Units.FEET_MILES -> "Feet and miles"
-    Units.METRIC -> "Meters and kilometers"
+    Units.FEET_MILES -> "Miles"
+    Units.METRIC -> "Kilometers"
 }
 
 private class Credit(val name: String, val detail: String, val url: String)
@@ -136,7 +140,6 @@ fun AboutScreen(onBack: () -> Unit) {
         Line("MapLibre Native", detail = "BSD 2-Clause license")
         Line("ZXing and ZXing Android Embedded", detail = "Apache 2.0 license")
         Line("AndroidX, Jetpack Compose and Kotlin", detail = "Apache 2.0 license")
-        Line("Public Sans", detail = "SIL Open Font License 1.1")
         Small("ROAM isn't made or endorsed by Meshtastic. Meshtastic is a registered trademark of Meshtastic LLC.")
     }
 }

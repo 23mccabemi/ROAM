@@ -17,6 +17,8 @@ import com.michael.roam.model.NodeNum
 import com.michael.roam.model.Place
 import com.michael.roam.update.UpdateBanner
 import com.michael.roam.update.UpdateSection
+import com.michael.roam.model.ThreadId
+import kotlinx.coroutines.flow.Flow
 
 /** What the screens need from the map's camera. */
 interface MapControl {
@@ -32,10 +34,16 @@ data class MapScene(
     val members: List<Member>,
     val places: List<Place>,
     val sos: List<CrewSos>,
+    /** People with private messages I haven't read. */
+    val unread: Set<NodeNum>,
+    val selected: NodeNum?,
+    val sent: Flow<ThreadId>,
     val baseMap: BaseMap,
     val dark: Boolean,
     val onTapMember: (NodeNum) -> Unit,
     val onTapPlace: (Long) -> Unit,
+    val onTapEmpty: () -> Unit,
+    val onTapMe: () -> Unit,
     val onLongPress: (GeoPoint) -> Unit,
     val contentPadding: PaddingValues,
 )
@@ -70,11 +78,16 @@ val RealSlots = Slots(
             members = s.members,
             places = s.places,
             sos = s.sos,
+            unread = s.unread,
+            selected = s.selected,
+            sent = s.sent,
             baseMap = s.baseMap,
             dark = s.dark,
             camera = (s.control as CameraControl).camera,
             onTapMember = s.onTapMember,
             onTapPlace = s.onTapPlace,
+            onTapEmpty = s.onTapEmpty,
+            onTapMe = s.onTapMe,
             onLongPress = s.onLongPress,
             contentPadding = s.contentPadding,
         )

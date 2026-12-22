@@ -172,14 +172,15 @@ private fun RadioSettings(api: RoamApi, radio: RadioStatus, onDisconnect: () -> 
     var renaming by rememberSaveable { mutableStateOf(false) }
     var screen by rememberSaveable { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableStateOf<Int?>(null) }
-    Section("Radio settings")
-    Line("Put my name on the radio", detail = "Shows ${me.name.ifBlank { "your name" }} on its screen and in other Meshtastic apps", onClick = { renaming = true })
-    Hairline()
-    Line("Screen turns off after", detail = "Shorter saves the radio's battery", onClick = { screen = true })
-    radio.firmware?.let { Hairline(); Line("Firmware", value = it) }
-    radio.node?.let { Hairline(); Line("Radio ID", value = it.nodeId()) }
-    Hairline()
-    Line("Disconnect", onClick = onDisconnect)
+    CardGroup("Radio settings") {
+        Line("Put my name on the radio", detail = "Shows ${me.name.ifBlank { "your name" }} on its screen and in other Meshtastic apps", onClick = { renaming = true })
+        Line("Screen turns off after", detail = "Shorter saves the radio's battery", onClick = { screen = true })
+    }
+    CardGroup {
+        radio.firmware?.let { Line("Firmware", value = it) }
+        radio.node?.let { Line("Radio ID", value = it.nodeId()) }
+        Line("Disconnect", onClick = onDisconnect)
+    }
 
     if (renaming) Confirm("Rename the radio to ${me.name}?", RESTARTS, "Rename", { renaming = false }) { api.setRadioName() }
     if (screen) RoamDialog({ screen = false }) {

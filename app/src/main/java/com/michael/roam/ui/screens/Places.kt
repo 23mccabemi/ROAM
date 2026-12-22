@@ -36,7 +36,7 @@ fun MarkScreen(api: RoamApi, pressed: GeoPoint?, onBack: () -> Unit, onDone: (Ge
     val mine = me.fix
     val point = if (usePressed && pressed != null) pressed else mine?.point
 
-    Page("Mark a place", onBack, bottom = {
+    Page("Add a place", onBack, bottom = {
         MainButton("Share with the group", enabled = point != null) {
             if (point != null) {
                 api.addPlace(kind, name.trim().ifEmpty { placeKindName(kind) }, point, stay.hours)
@@ -51,8 +51,7 @@ fun MarkScreen(api: RoamApi, pressed: GeoPoint?, onBack: () -> Unit, onDone: (Ge
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().padding(horizontal = Gutter),
         )
-        Section("What it is")
-        Options(PlaceKind.entries, kind, title = { placeKindName(it) }, onPick = { kind = it })
+        CardGroup("Type") { Options(PlaceKind.entries, kind, title = { placeKindName(it) }, onPick = { kind = it }) }
         Section("Where")
         val pressedWords = if (pressed != null) {
             val w = whereIs(mine, Fix(pressed, 0), settings.units)
@@ -65,8 +64,7 @@ fun MarkScreen(api: RoamApi, pressed: GeoPoint?, onBack: () -> Unit, onDone: (Ge
         }
         if (pressedWords != null && mine != null) Options(listOf(true, false), usePressed, title = { if (it) pressedWords else mineWords }, onPick = { usePressed = it })
         else Line(pressedWords ?: mineWords, detail = if (point == null) "You can also press and hold on the map to choose a spot." else null)
-        Section("How long it stays")
-        Options(Stay.entries, stay, title = { it.words }, onPick = { stay = it })
+        CardGroup("Keep it for") { Options(Stay.entries, stay, title = { it.words }, onPick = { stay = it }) }
     }
 }
 

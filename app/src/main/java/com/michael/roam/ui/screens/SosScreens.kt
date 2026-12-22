@@ -4,12 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,13 +21,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,13 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,9 +59,8 @@ import com.michael.roam.model.*
 import com.michael.roam.ui.*
 import com.michael.roam.ui.parts.*
 import com.michael.roam.ui.theme.LocalRoamColors
+import com.michael.roam.ui.theme.RoamTheme
 import kotlinx.coroutines.delay
-
-private const val NO_PROMISE = "Radios can miss each other, so ROAM can't promise that anyone gets it."
 
 /** Opens the dialler with the number filled in. The person still has to press call. */
 private fun Context.dialEmergency(number: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
@@ -67,7 +71,7 @@ private fun emergencyNumberHere(): String {
     return emergencyNumber(locale?.country ?: "")
 }
 
-/** What a tap on SOS opens: the same button, much larger, with what it does. */
+/** What a tap on SOS opens: one big button to hold. */
 @Composable
 fun SosSendScreen(api: RoamApi, hold: SosHold, onBack: () -> Unit, onSend: () -> Unit) {
     val me by api.me.collectAsStateWithLifecycle()
@@ -82,39 +86,52 @@ fun SosSendScreen(api: RoamApi, hold: SosHold, onBack: () -> Unit, onSend: () ->
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // The button stays outside the scrolling part, or a shaky hold would turn into a scroll.
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.padding(4.dp)) { BackButton(onBack) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text("Send an SOS", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(horizontal = Gutter).padding(bottom = 8.dp).semantics { heading() })
-                Body(
-                    when {
-                        fix == null -> "Tells everyone in your group that you need help. Your phone hasn't found your position yet, so it goes out without one and is updated when it does."
-                        now - fix.timeMs > 5 * 60_000L -> "Sends your name and your last position, from ${ageInSentence(fix.timeMs, now)}, to everyone in your group."
-                        else -> "Sends your name and position to everyone in your group."
-                    } + " It repeats for about an hour, or until you say you're safe.",
-                )
-                if (radio.state != LinkState.READY) Body("Your radio isn't connected. The SOS goes out as soon as it is.", Modifier.padding(top = 8.dp))
-                Small(NO_PROMISE, Modifier.padding(top = 8.dp))
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(onBack)
+                Text("Send an SOS", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (crewSos == null) {
-                    Box(
-                        Modifier.padding(vertical = 12.dp).size(208.dp).clip(CircleShape).holdToSend(hold, onTap = { confirming = true }, onSend = onSend),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        HoldRing(hold.progress, Modifier.size(208.dp), track = MaterialTheme.colorScheme.outlineVariant, fill = c.sos)
-                        Column(Modifier.size(168.dp).clip(CircleShape).background(c.sos), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("SOS", style = MaterialTheme.typography.displayMedium, color = c.onSos)
-                        }
-                    }
-                    Text("Hold until the ring is full", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                    TextAction("Send without holding") { confirming = true }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                Centered(if (fix == null) "Sends your name to everyone in your group." else "Sends your name and location to everyone in your group.")
+                when {
+                    fix == null -> Centered("Your location isn't known yet. It follows when your phone finds it.", quiet = true)
+                    now - fix.timeMs > 5 * 60_000L -> Centered("Your location is from ${ageInSentence(fix.timeMs, now)}.", quiet = true)
                 }
-                QuietButton("Call $number", Modifier.padding(top = 4.dp, bottom = 12.dp)) { context.dialEmergency(number) }
+                if (radio.state != LinkState.READY) Centered("Your radio isn't connected. The SOS goes out as soon as it is.", quiet = true)
+            }
+            if (crewSos == null) {
+                Box(
+                    Modifier.padding(vertical = 16.dp).size(216.dp).clip(CircleShape).holdToSend(hold, onTap = { confirming = true }, onSend = onSend),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HoldRing(hold.progress, Modifier.size(216.dp), track = MaterialTheme.colorScheme.surfaceContainerHighest, fill = c.sos)
+                    Box(Modifier.size(176.dp).clip(CircleShape).background(c.sos), contentAlignment = Alignment.Center) {
+                        Text("SOS", style = MaterialTheme.typography.displayMedium, color = c.onSos, modifier = Modifier.clearAndSetSemantics {})
+                    }
+                }
+                Text("Hold to send", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                TextAction("Send without holding", color = MaterialTheme.colorScheme.onSurfaceVariant) { confirming = true }
+            }
+            Column(Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 12.dp, bottom = 16.dp)) {
+                Text(
+                    "An SOS isn't sure to reach anyone. If you have signal, call.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                )
+                QuietButton("Call $number") { context.dialEmergency(number) }
             }
         }
     }
     if (confirming) Confirm("Send an SOS now?", "Everyone in your group gets it.", "Send SOS", { confirming = false }, onSend)
+}
+
+@Composable
+private fun Centered(text: String, quiet: Boolean = false) {
+    Text(
+        text, style = if (quiet) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+        color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
@@ -125,8 +142,6 @@ fun MySosScreen(api: RoamApi, onBack: () -> Unit, onEnded: () -> Unit) {
     val now = LocalNow.current
     val context = LocalContext.current
     val number = emergencyNumberHere()
-    val settings by api.settings.collectAsStateWithLifecycle()
-    val c = LocalRoamColors.current
     var ending by rememberSaveable { mutableStateOf(false) }
     val sos = current
     if (sos == null) {
@@ -138,81 +153,101 @@ fun MySosScreen(api: RoamApi, onBack: () -> Unit, onEnded: () -> Unit) {
     }
     val report = sosReport(sos, radio.state == LinkState.READY, now)
     Page("Your SOS is on", onBack, bottom = {
-        MainButton("I'm safe") { ending = true }
+        MainButton("I'm safe", Modifier.heightIn(min = 60.dp)) { ending = true }
         Spacer(Modifier.height(8.dp))
-        QuietButton("Call emergency services ($number)") { context.dialEmergency(number) }
+        QuietButton("Call $number") { context.dialEmergency(number) }
     }) {
-        Text(
-            report.headline, style = MaterialTheme.typography.displaySmall, color = c.sos,
-            modifier = Modifier.padding(horizontal = Gutter).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        sos.problem?.let { Body(it, Modifier.padding(top = 8.dp)) }
-        Spacer(Modifier.height(20.dp))
-        report.steps.forEach { step ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Gutter, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    if (step.done) Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(24.dp))
-                    else Box(Modifier.size(12.dp, 2.dp).background(MaterialTheme.colorScheme.outline))
-                }
-                Text(
-                    step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp),
-                    color = if (step.done) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        // Reads out the newest result, which is shown in the steps below.
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) { SosBadge(report.headline) }
+        sos.problem?.let {
+            Text(
+                it, style = MaterialTheme.typography.bodyLarge, color = LocalRoamColors.current.sosText, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+            )
+        }
+        CardGroup {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                report.steps.forEachIndexed { i, step -> Step(step, report.steps.getOrNull(i + 1)) }
             }
         }
-        Spacer(Modifier.height(12.dp))
         val fix = me.fix ?: sos.fix
-        Body(
-            if (fix == null) "Your phone hasn't found your position yet. Move to where it can see the sky if that's safe."
-            else "Your position is from ${ageInSentence(fix.timeMs, now)}" + (fix.accuracyM?.let { ", within ${distance(it.toDouble(), settings.units)}" } ?: "") + ".",
+        Spacer(Modifier.height(12.dp))
+        Small(
+            if (fix == null) "Your location isn't known yet. Move to where your phone can see the sky, if that's safe."
+            else "Your location is from ${ageInSentence(fix.timeMs, now)}.",
         )
-        Body("ROAM repeats it for about an hour, or until you tap I'm safe. Keep your phone near the radio.")
-        Small(NO_PROMISE)
+        if (sos.problem == null) Small("Repeats for about an hour, or until you tap I'm safe. Keep your phone near the radio.")
     }
-    if (ending) Confirm("Are you safe?", if (sos.timesSent == 0) "This stops the SOS. Nothing has been sent yet." else "This stops the SOS and lets your group know. Use it too if the SOS was a mistake.", "I'm safe", { ending = false }) {
+    if (ending) Confirm("Are you safe?", if (sos.timesSent == 0) "This stops the SOS. Nothing has been sent yet." else "This stops the SOS and tells your group. Use it too if the SOS was a mistake.", "I'm safe", { ending = false }) {
         api.endSos()
         onEnded()
     }
 }
 
-/** Takes over the whole screen, over everything, until it's answered. */
 @Composable
-fun IncomingSosScreen(api: RoamApi, sos: CrewSos, onComing: () -> Unit, onShowOnMap: (() -> Unit)?, onSilence: () -> Unit) {
-    val me by api.me.collectAsStateWithLifecycle()
-    val settings by api.settings.collectAsStateWithLifecycle()
+private fun SosBadge(words: String) {
     val c = LocalRoamColors.current
-    val quiet = c.onSos.copy(alpha = 0.92f)
-    Surface(Modifier.fillMaxSize(), color = c.sos, contentColor = c.onSos) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 16.dp)) {
-                Text(
-                    "${sos.name} sent an SOS", style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.padding(horizontal = Gutter).semantics { heading(); liveRegion = LiveRegionMode.Assertive },
-                )
-                Text("Last heard ${ageInSentence(sos.lastHeardMs, LocalNow.current)}", style = MaterialTheme.typography.bodyLarge, color = quiet, modifier = Modifier.padding(horizontal = Gutter))
-                Spacer(Modifier.height(24.dp))
-                WhereBlock(me, sos.fix, settings.units, sos.name, LocalNow.current, ink = c.onSos, quiet = quiet, arrow = c.onSos, ring = c.onSos.copy(alpha = 0.55f), dial = 170.dp)
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OnRedButton("I'm coming", filled = true, onClick = onComing)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onShowOnMap != null) OnRedButton("Show on map", Modifier.weight(1f), onClick = onShowOnMap)
-                    OnRedButton("Silence", Modifier.weight(1f), onClick = onSilence)
-                }
-            }
+    Box(
+        Modifier.size(84.dp).clip(CircleShape).background(c.sos).clearAndSetSemantics { contentDescription = words; liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("SOS", style = MaterialTheme.typography.titleLarge.copy(fontSize = with(LocalDensity.current) { 24.dp.toSp() }), color = c.onSos, maxLines = 1)
+    }
+}
+
+/** One step, joined to the next by a line down the left. */
+@Composable
+private fun Step(step: SosStep, next: SosStep?) {
+    val c = MaterialTheme.colorScheme
+    val good = LocalRoamColors.current.good
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics(mergeDescendants = true) {}) {
+        Column(Modifier.width(24.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (step.done) Icon(Icons.Filled.CheckCircle, contentDescription = "Done", tint = good, modifier = Modifier.size(24.dp))
+            else Box(Modifier.size(24.dp).padding(3.dp).border(2.dp, c.outline, CircleShape))
+            if (next != null) Box(Modifier.padding(vertical = 2.dp).width(2.dp).weight(1f).background(if (next.done) good else c.outlineVariant))
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp, bottom = if (next != null) 20.dp else 4.dp).heightIn(min = 24.dp)) {
+            Text(step.text, style = MaterialTheme.typography.titleMedium, fontWeight = if (step.done) null else FontWeight.Normal, color = if (step.done) c.onSurface else c.onSurfaceVariant)
+            if (step.detail != null) Text(step.detail, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
         }
     }
 }
 
+/** Takes over the whole screen, over everything, until it's answered. Dark in every theme, so it stands apart from the app. */
 @Composable
-private fun OnRedButton(text: String, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
-    val c = LocalRoamColors.current
-    Button(
-        onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
-        // The darker tint keeps white text readable on the brighter red of the dark theme too.
-        colors = if (filled) ButtonDefaults.buttonColors(containerColor = c.onSos, contentColor = if (c.sos == Color.White) Color.White else Color(0xFF7A150D))
-        else ButtonDefaults.buttonColors(containerColor = Color.Black.copy(alpha = if (c.sos == Color.White) 0.12f else 0.28f), contentColor = c.onSos),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+fun IncomingSosScreen(api: RoamApi, sos: CrewSos, onComing: () -> Unit, onShowOnMap: (() -> Unit)?, onSilence: () -> Unit) {
+    val me by api.me.collectAsStateWithLifecycle()
+    val settings by api.settings.collectAsStateWithLifecycle()
+    val members by api.members.collectAsStateWithLifecycle()
+    val now = LocalNow.current
+    RoamTheme(if (LocalRedNight.current) ThemeChoice.RED else ThemeChoice.DARK) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.border(5.dp, LocalRoamColors.current.sos, CircleShape).padding(11.dp)) {
+                        Avatar(sos.name, members.firstOrNull { it.node == sos.node }?.color ?: (sos.node % 10).toInt(), 108.dp)
+                    }
+                    Text(
+                        "${sos.name} needs help", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 20.dp).semantics { heading(); liveRegion = LiveRegionMode.Assertive },
+                    )
+                    Centered("Last heard ${ageInSentence(sos.lastHeardMs, now)}", quiet = true)
+                    if (sos.fix == null) Centered("No location yet. It shows here if it arrives.")
+                    else WhereBlock(me, sos.fix, settings.units, sos.name, now, dial = 132.dp)
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MainButton("I'm coming", Modifier.heightIn(min = 60.dp), onClick = onComing)
+                    if (largeText()) {
+                        if (onShowOnMap != null) QuietButton("View on map", onClick = onShowOnMap)
+                        QuietButton("Silence", onClick = onSilence)
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (onShowOnMap != null) QuietButton("View on map", Modifier.weight(1f), onClick = onShowOnMap)
+                        QuietButton("Silence", Modifier.weight(1f), onClick = onSilence)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** After it's been answered: the same facts on an ordinary page, until it's over. */
@@ -228,23 +263,21 @@ fun SosFromScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: ()
         Page("This SOS is over", onBack) { Body("They said they're safe, or it was closed on this phone.") }
         return
     }
-    Page("${sos.name} sent an SOS", onBack, bottom = {
+    Page("${sos.name} needs help", onBack, bottom = {
         if (!sos.iAmComing) {
             MainButton("I'm coming") { api.respondToSos(node) }
             Spacer(Modifier.height(8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            sos.fix?.let { f -> QuietButton("Show on map", Modifier.weight(1f)) { showOnMap(f.point) } }
+            sos.fix?.let { f -> QuietButton("View on map", Modifier.weight(1f)) { showOnMap(f.point) } }
             QuietButton("Message", Modifier.weight(1f)) { open(Route.Chat(node)) }
         }
     }) {
-        Small("Started ${ageInSentence(sos.startedMs, now)}, last heard ${ageInSentence(sos.lastHeardMs, now)}")
-        if (sos.iAmComing) Body("You said you're coming.")
-        Spacer(Modifier.height(16.dp))
-        WhereBlock(me, sos.fix, settings.units, sos.name, now, arrow = LocalRoamColors.current.sos)
-        Spacer(Modifier.height(16.dp))
-        Hairline()
-        Line("Close this SOS", detail = "Only on this phone, if you know it's over", onClick = { closing = true })
+        Centered("Started ${ageInSentence(sos.startedMs, now)}, last heard ${ageInSentence(sos.lastHeardMs, now)}", quiet = true)
+        if (sos.iAmComing) Centered("You said you're coming.")
+        if (sos.fix == null) Centered("No location yet. It shows here if it arrives.")
+        else WhereBlock(me, sos.fix, settings.units, sos.name, now)
+        CardGroup { Line("Close this SOS", detail = "Only on this phone, if you know it's over", onClick = { closing = true }) }
     }
     if (closing) Confirm("Close ${sos.name}'s SOS?", "Only do this if you know they're safe. It stays open on other phones.", "Close", { closing = false }) {
         onBack()

@@ -2,6 +2,33 @@ package com.michael.roam.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.BatteryAlert
+import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.PersonAddAlt
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,19 +43,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,12 +75,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,6 +91,7 @@ import com.michael.roam.ui.theme.LocalRoamColors
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
+/** The Map tab: a full map, the group's people in a sheet below, and a few floating controls. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -90,6 +110,8 @@ fun HomeScreen(
     say: (String) -> Unit,
 ) {
     val me by api.me.collectAsStateWithLifecycle()
+    val crew by api.crew.collectAsStateWithLifecycle()
+    val radio by api.radio.collectAsStateWithLifecycle()
     val members by api.members.collectAsStateWithLifecycle()
     val places by api.places.collectAsStateWithLifecycle()
     val sos by api.crewSos.collectAsStateWithLifecycle()
@@ -97,12 +119,16 @@ fun HomeScreen(
     val threads by api.threads.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val location = rememberAsk(Need.LOCATION) { api.permissionsChanged() }
+    val density = LocalDensity.current
     var layers by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    val person = members.firstOrNull { it.node == selected }
 
     val sheet = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded)
     val scaffold = rememberBottomSheetScaffoldState(bottomSheetState = sheet)
     BackHandler(enabled = !covered && sheet.currentValue == SheetValue.Expanded) { scope.launch { sheet.partialExpand() } }
-    LaunchedEffect(showMap) { if (showMap > 0) sheet.partialExpand() }
+    BackHandler(enabled = !covered && person != null) { selected = null }
+    LaunchedEffect(showMap) { if (showMap > 0) { selected = null; sheet.partialExpand() } }
 
     // Open on something useful once: me, or the group if my position isn't known.
     var placed by rememberSaveable { mutableStateOf(false) }
@@ -113,73 +139,91 @@ fun HomeScreen(
         else if (!placed && theirs.isNotEmpty()) control.fit(theirs)
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val rowHeight = personRowHeight()
-            val shown = if (maxHeight > 620.dp && !largeText()) 2 else 1
-            val peek = 76.dp + rowHeight * shown.coerceAtMost(members.size.coerceAtLeast(1))
-            val density = LocalDensity.current
-            var topPx by remember { mutableIntStateOf(0) }
-            val top = with(density) { topPx.toDp() }
-            val sheetMax = (maxHeight - top - 24.dp).coerceAtLeast(peek)
+    val pick: (Member) -> Unit = { m ->
+        selected = m.node
+        m.fix?.let { control.following = false; control.goTo(it.point, 16.0) }
+        scope.launch { sheet.partialExpand() }
+    }
 
-            BottomSheetScaffold(
-                scaffoldState = scaffold,
-                sheetPeekHeight = peek,
-                sheetShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
-                sheetContainerColor = MaterialTheme.colorScheme.surface,
-                sheetTonalElevation = 0.dp,
-                sheetShadowElevation = 6.dp,
-                sheetDragHandle = {
-                    Box(Modifier.padding(top = 8.dp, bottom = 8.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)))
-                },
-                sheetContent = {
-                    PeopleSheet(
-                        api = api, me = me, members = members, units = settings.units,
-                        modifier = Modifier.heightIn(max = sheetMax - 20.dp),
-                        open = open,
-                        onHeader = { scope.launch { if (sheet.currentValue == SheetValue.Expanded) sheet.partialExpand() else sheet.expand() } },
-                        say = say,
-                    )
-                },
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    slots.map(
-                        MapScene(
-                            control = control, me = me, members = members, places = places, sos = sos,
-                            baseMap = settings.baseMap, dark = dark,
-                            onTapMember = { open(Route.Person(it)) },
-                            onTapPlace = { open(Route.PlaceInfo(it)) },
-                            onLongPress = { open(Route.Mark(it)) },
-                            contentPadding = PaddingValues(top = top, bottom = peek),
-                        ),
-                        Modifier.fillMaxSize(),
-                    )
-                    Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = peek + 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MapButton(Icons.Outlined.AddLocationAlt, "Mark a place") { open(Route.Mark(null)) }
-                        MapButton(Icons.Outlined.Layers, "Map type") { layers = true }
-                        MapButton(Icons.Outlined.MyLocation, "Center on me", active = control.following) {
-                            val fix = me.fix
-                            when {
-                                fix != null -> { control.goTo(fix.point); control.following = true }
-                                me.locationProblem == LocationProblem.NO_PERMISSION -> location.request()
-                                me.locationProblem == LocationProblem.TURNED_OFF -> say("Location is turned off on this phone")
-                                else -> say("Your phone hasn't found your position yet")
-                            }
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val rowHeight = personRowHeight()
+        val rows = if (maxHeight > 620.dp && !largeText()) 2 else 1
+        val peek = 20.dp + 64.dp + rowHeight * rows.coerceAtMost(members.size.coerceAtLeast(1))
+        var topPx by remember { mutableIntStateOf(0) }
+        var cardPx by remember { mutableIntStateOf(0) }
+        val top = with(density) { topPx.toDp() }
+        val low = if (person != null && cardPx > 0) with(density) { cardPx.toDp() } else peek
+        val sheetMax = (maxHeight - top - 24.dp).coerceAtLeast(peek)
+
+        BottomSheetScaffold(
+            scaffoldState = scaffold,
+            sheetPeekHeight = peek,
+            sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            sheetContainerColor = MaterialTheme.colorScheme.surface,
+            sheetTonalElevation = 0.dp,
+            sheetShadowElevation = 8.dp,
+            sheetDragHandle = {
+                Box(Modifier.padding(vertical = 8.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape))
+            },
+            sheetContent = {
+                PeopleSheet(
+                    api = api, me = me, members = members, units = settings.units,
+                    modifier = Modifier.heightIn(max = sheetMax - 20.dp),
+                    open = open, onPick = pick, say = say,
+                )
+            },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                slots.map(
+                    MapScene(
+                        control = control, me = me, members = members, places = places, sos = sos,
+                        unread = threads.filter { it.id != GROUP && it.unread > 0 }.map { it.id }.toSet(),
+                        selected = person?.node, sent = api.sent,
+                        baseMap = settings.baseMap, dark = dark,
+                        onTapMember = { n -> members.firstOrNull { it.node == n }?.let(pick) },
+                        onTapPlace = { open(Route.PlaceInfo(it)) },
+                        onTapEmpty = { selected = null },
+                        onTapMe = { open(Route.You) },
+                        onLongPress = { open(Route.Mark(it)) },
+                        contentPadding = PaddingValues(top = top, bottom = low),
+                    ),
+                    Modifier.fillMaxSize(),
+                )
+                SosFab(hold, onTap = { open(Route.SosSend) }, onSend = onSos, modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = low + 44.dp))
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = low + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MapButton(Icons.Outlined.Layers, "Map type") { layers = true }
+                    MapButton(Icons.Outlined.MyLocation, "Center on me", active = control.following) {
+                        val fix = me.fix
+                        when {
+                            fix != null -> { selected = null; control.goTo(fix.point); control.following = true }
+                            me.locationProblem == LocationProblem.NO_PERMISSION -> location.request()
+                            me.locationProblem == LocationProblem.TURNED_OFF -> say("Location is turned off on this phone")
+                            else -> say("Your phone hasn't found your position yet")
                         }
                     }
                 }
             }
-
-            Column(Modifier.onSizeChanged { topPx = it.height }) {
-                StatusStrip(api, members, threads, open)
-                HomeNotice(api, me, location, store, open)
-                slots.updateBanner(Modifier.fillMaxWidth())
-            }
         }
-        BottomBar(hold, onSosTap = { open(Route.SosSend) }, onSos = onSos) {
-            MessagesButton(threads, Modifier.weight(1f)) {
-                open(if (threads.none { it.id != GROUP }) Route.Chat(GROUP) else Route.Messages)
+
+        Column(Modifier.onSizeChanged { topPx = it.height }.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                GroupPill(crew?.name.orEmpty(), Modifier.weight(1f, fill = false)) { open(Route.Group) }
+                Spacer(Modifier.width(8.dp))
+                RadioPill(radio) { open(Route.Radio) }
+            }
+            HomeNotice(api, me, members, threads, location, store, open)
+            Surface(shape = MaterialTheme.shapes.large, shadowElevation = 3.dp, color = MaterialTheme.colorScheme.surface) { slots.updateBanner(Modifier.fillMaxWidth()) }
+        }
+
+        // The last person stays drawn while the card slides away.
+        var last by remember { mutableStateOf<Member?>(null) }
+        LaunchedEffect(person) { if (person != null) last = person }
+        AnimatedVisibility(
+            visible = person != null, modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            (person ?: last)?.let { m ->
+                PersonCard(m, me, settings.units, radio.state == LinkState.READY, Modifier.onSizeChanged { cardPx = it.height }, onClose = { selected = null }, onAsk = { api.askLocation(m.node) }, open = open)
             }
         }
     }
@@ -194,38 +238,112 @@ fun HomeScreen(
 private fun MapButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = c.surface,
-        contentColor = if (active) c.primary else c.onSurface,
-        shadowElevation = 2.dp,
-        modifier = Modifier.size(52.dp).semantics { contentDescription = label },
+        onClick = onClick, shape = CircleShape, color = c.surface, contentColor = if (active) c.primary else c.onSurface, shadowElevation = 4.dp,
+        modifier = Modifier.size(48.dp).semantics { contentDescription = label },
+    ) { Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp)) } }
+}
+
+@Composable
+private fun GroupPill(name: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = modifier.heightIn(min = 48.dp)) {
+        Row(Modifier.padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OneLine(name.ifBlank { "Your group" }, MaterialTheme.typography.titleMedium, Modifier.weight(1f, fill = false))
+            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+    }
+}
+
+/** The radio at a glance: a dot for the connection and the battery. Words only when something's wrong. */
+@Composable
+private fun RadioPill(radio: RadioStatus, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val roam = LocalRoamColors.current
+    val battery = radio.battery
+    val ready = radio.state == LinkState.READY && radio.crewChannelActive && !radio.regionNeeded
+    val words = when {
+        ready -> battery?.let { "$it%" } ?: "On"
+        radio.state == LinkState.CONNECTING || radio.state == LinkState.SYNCING -> "Connecting"
+        else -> "Offline"
+    }
+    Surface(
+        onClick = onClick, shape = CircleShape, color = c.surface, shadowElevation = 4.dp,
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (ready) "Radio connected, battery $words" else "Radio: $words" },
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).background(if (ready) roam.good else c.outline, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(words, style = MaterialTheme.typography.titleSmall)
+            if (ready && battery != null) Icon(
+                if (battery <= LOW_BATTERY) Icons.Outlined.BatteryAlert else Icons.Outlined.BatteryFull, contentDescription = null,
+                tint = if (battery <= LOW_BATTERY) roam.caution else c.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(18.dp),
+            )
+        }
+    }
+}
+
+/** Slides up when a bubble or a row is tapped: who, where, and the two things people do next. */
+@Composable
+fun PersonCard(m: Member, me: Me, units: Units, radioReady: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit, onAsk: () -> Unit, open: (Route) -> Unit) {
+    val now = LocalNow.current
+    val c = MaterialTheme.colorScheme
+    val fix = m.fix
+    val where = whereIs(me.fix, fix, units)
+    Surface(
+        modifier.fillMaxWidth(), color = c.surface, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shadowElevation = 12.dp,
+    ) {
+        Column(Modifier.padding(start = Gutter, end = Gutter, top = 20.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(m.name, m.color, 56.dp)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    OneLine(m.name, MaterialTheme.typography.titleLarge)
+                    OneLine(m.status.ifBlank { seenWords(m, now) }, MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                }
+                IconAction(Icons.Outlined.Close, "Close", tint = c.onSurfaceVariant, onClick = onClose)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when { where == null -> if (fix == null) "No location yet" else "On the map"; where.close -> "Close by"; else -> where.short },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(if (fix != null) "Updated ${ageInSentence(fix.timeMs, now)}" else seenWords(m, now), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                }
+                m.phoneBattery?.let { Stat(Icons.Outlined.PhoneAndroid, "$it%", "Phone battery $it percent", it <= LOW_BATTERY) }
+                m.radioBattery?.let { Stat(Icons.Outlined.SignalCellularAlt, "$it%", "Radio battery $it percent", it <= LOW_BATTERY) }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("Message", Icons.Outlined.ChatBubbleOutline, Modifier.weight(1f), main = true) { open(Route.Chat(m.node)) }
+                PillButton("Find", Icons.Outlined.Explore, Modifier.weight(1f)) { open(Route.Person(m.node)) }
+                Surface(
+                    onClick = onAsk, enabled = radioReady, shape = CircleShape, color = c.secondaryContainer, contentColor = c.onSecondaryContainer.copy(alpha = if (radioReady) 1f else 0.4f),
+                    modifier = Modifier.size(52.dp).semantics { contentDescription = "Ask for location" },
+                ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Refresh, contentDescription = null) } }
+            }
+        }
+    }
+}
+
+fun seenWords(m: Member, now: Long) = if (m.lastHeardMs > 0) "Last seen ${ageInSentence(m.lastHeardMs, now)}" else "Not seen yet"
+
+@Composable
+private fun Stat(icon: ImageVector, text: String, words: String, warn: Boolean) {
+    val tint = if (warn) LocalRoamColors.current.caution else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = words }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = tint)
     }
 }
 
 @Composable
-private fun MessagesButton(threads: List<Thread>, modifier: Modifier, onClick: () -> Unit) {
-    val unread = threads.filter { !it.muted }.sumOf { it.unread }
+private fun PillButton(text: String, icon: ImageVector, modifier: Modifier, main: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Button(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (unread > 0) c.primary else c.secondaryContainer,
-            contentColor = if (unread > 0) c.onPrimary else c.onSecondaryContainer,
-        ),
-        modifier = modifier.heightIn(min = 56.dp),
-    ) {
-        Text(
-            when (unread) {
-                0 -> "Messages"
-                1 -> "1 new message"
-                else -> "$unread new messages"
-            },
-            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-        )
+    Surface(onClick = onClick, shape = CircleShape, color = if (main) c.primary else c.secondaryContainer, contentColor = if (main) c.onPrimary else c.onSecondaryContainer, modifier = modifier.heightIn(min = 52.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (!largeText()) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+            OneLine(text, MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
@@ -240,50 +358,13 @@ fun waitingCount(api: RoamApi, threads: List<Thread>): Int {
     return n
 }
 
+/** One thing at a time, most important first, on a card that floats over the map. */
 @Composable
-private fun StatusStrip(api: RoamApi, members: List<Member>, threads: List<Thread>, open: (Route) -> Unit) {
-    val radio by api.radio.collectAsStateWithLifecycle()
-    val strip = stripFor(radio, members, waitingCount(api, threads), LocalNow.current)
-    val context = LocalContext.current
-    val c = MaterialTheme.colorScheme
-    val roam = LocalRoamColors.current
-    val back = if (strip.attention) roam.cautionContainer else c.surface
-    val ink = if (strip.attention) roam.onCautionContainer else c.onSurface
-    Column(Modifier.background(back).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.weight(1f).clickable(onClickLabel = "open radio", role = Role.Button) { open(Route.Radio) }
-                    .heightIn(min = 56.dp).padding(start = Gutter, top = 8.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    strip.text, style = MaterialTheme.typography.titleSmall, color = ink,
-                    // Read out when something goes wrong, but not every time an age ticks over.
-                    modifier = if (strip.attention) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-                )
-                strip.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (strip.attention) ink else c.onSurfaceVariant) }
-            }
-            strip.action?.let { a ->
-                TextAction(a.label, color = ink) {
-                    when (a) {
-                        StripAction.RECONNECT -> api.reconnect()
-                        StripAction.TURN_ON -> context.open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                        StripAction.CONNECT, StripAction.ALLOW, StripAction.SET_REGION, StripAction.SET_UP -> open(Route.Radio)
-                    }
-                }
-            }
-            IconAction(Icons.Outlined.Settings, "Settings", tint = ink) { open(Route.Settings) }
-        }
-        Hairline(0.dp)
-    }
-}
-
-/** One question at a time, most important first. */
-@Composable
-private fun HomeNotice(api: RoamApi, me: Me, location: Ask, store: UiStore, open: (Route) -> Unit) {
+private fun HomeNotice(api: RoamApi, me: Me, members: List<Member>, threads: List<Thread>, location: Ask, store: UiStore, open: (Route) -> Unit) {
     val same by api.samePerson.collectAsStateWithLifecycle()
     val radio by api.radio.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val strip = stripFor(radio, members, waitingCount(api, threads), LocalNow.current)
     var askedNotifications by remember { mutableStateOf(store.askedNotifications) }
     val notify = rememberAsk(Need.NOTIFICATIONS) {
         store.askedNotifications = true
@@ -291,42 +372,47 @@ private fun HomeNotice(api: RoamApi, me: Me, location: Ask, store: UiStore, open
         api.permissionsChanged()
     }
     val pair = same
+    val action = strip.action
     when {
-        !location.granted && context.hasOnlyRoughLocation() -> NoticeBar(
-            "ROAM only has your approximate location, which is too rough to find anyone. Choose Precise.",
-            if (location.blocked) "Open settings" else "Change", location.request,
-        )
-        !location.granted -> NoticeBar(
-            if (location.blocked) "Location is blocked for ROAM. Turn it on in system settings to see distances and send your position with an SOS."
-            else "ROAM uses your location to show distances, share it with your group and send it with an SOS.",
+        !location.granted && context.hasOnlyRoughLocation() -> NoticeCard("Precise location is off", "ROAM can't show who's where without it.", if (location.blocked) "Open settings" else "Turn on", location.request)
+        !location.granted -> NoticeCard(
+            "Turn on location", if (location.blocked) "It's blocked for ROAM. Allow it in your phone's settings." else "To see your group, share where you are and send it with an SOS.",
             if (location.blocked) "Open settings" else "Allow location", location.request,
         )
-        me.locationProblem == LocationProblem.TURNED_OFF -> NoticeBar("Location is turned off on this phone.", "Turn on", {
-            context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        me.locationProblem == LocationProblem.TURNED_OFF -> NoticeCard("Location is off", "It's turned off on this phone.", "Turn on", { context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) })
+        strip.attention && action != null -> NoticeCard(strip.text, strip.detail, action.label, {
+            when (action) {
+                StripAction.RECONNECT -> api.reconnect()
+                StripAction.TURN_ON -> context.open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                StripAction.CONNECT, StripAction.ALLOW, StripAction.SET_REGION, StripAction.SET_UP -> open(Route.Radio)
+            }
         })
-        pair != null -> NoticeBar(
-            "Is ${pair.second.name} the same person as ${pair.first.name}, on a different radio?",
-            "Same person", { api.mergeMembers(pair.first.node, pair.second.node) },
-            "No", { api.dismissSamePerson() },
+        pair != null -> NoticeCard("Same person?", "${pair.second.name} looks like ${pair.first.name} on a different radio.", "Yes, combine", { api.mergeMembers(pair.first.node, pair.second.node) }, "No", { api.dismissSamePerson() })
+        !notify.granted && !askedNotifications && radio.state == LinkState.READY -> NoticeCard(
+            "Turn on notifications", "So you don't miss messages or an SOS.", "Allow", notify.request, "Not now", { store.askedNotifications = true; askedNotifications = true },
         )
-        !notify.granted && !askedNotifications && radio.state == LinkState.READY -> NoticeBar(
-            "Notifications tell you about messages and SOS calls when ROAM isn't open.",
-            "Allow", notify.request,
-            "Not now", { store.askedNotifications = true; askedNotifications = true },
-        )
-        !me.sharing -> NoticeBar("Your location is hidden from your group.", "Change", { open(Route.You) })
+        !me.sharing -> NoticeCard("Your location is hidden", "Your group can't see you.", "Change", { open(Route.You) })
     }
 }
 
 @Composable
-private fun NoticeBar(text: String, action: String, onAction: () -> Unit, other: String? = null, onOther: () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp))
-        Row(Modifier.padding(horizontal = 8.dp)) {
-            TextAction(action, onClick = onAction)
-            if (other != null) TextAction(other, color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = onOther)
+private fun NoticeCard(title: String, detail: String?, action: String, onAction: () -> Unit, other: String? = null, onOther: () -> Unit = {}) {
+    val stacked = largeText() || other != null
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = if (stacked) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = quiet)
+                }
+                if (!stacked) TextAction(action, onClick = onAction)
+            }
+            if (stacked) Row(Modifier.padding(start = 6.dp, bottom = 4.dp)) {
+                TextAction(action, onClick = onAction)
+                if (other != null) TextAction(other, color = quiet, onClick = onOther)
+            }
         }
-        Hairline(0.dp)
     }
 }
 
@@ -346,102 +432,76 @@ fun baseMapName(b: BaseMap) = when (b) {
     BaseMap.SATELLITE -> "Satellite"
 }
 
-/** Two lines of text plus padding, or three when the text is large and the distance moves under the name. */
 @Composable
-private fun personRowHeight() = with(LocalDensity.current) { (if (largeText()) 72.sp else 45.sp).toDp() }.plus(20.dp).coerceAtLeast(68.dp)
+private fun personRowHeight() = with(LocalDensity.current) { (if (largeText()) 62.sp else 42.sp).toDp() }.plus(24.dp).coerceAtLeast(68.dp)
 
 @Composable
 private fun PeopleSheet(
     api: RoamApi, me: Me, members: List<Member>, units: Units, modifier: Modifier,
-    open: (Route) -> Unit, onHeader: () -> Unit, say: (String) -> Unit,
+    open: (Route) -> Unit, onPick: (Member) -> Unit, say: (String) -> Unit,
 ) {
     val request by api.request.collectAsStateWithLifecycle()
     val radio by api.radio.collectAsStateWithLifecycle()
     val now = LocalNow.current
     val sorted = remember(members, me.fix) { byDistance(members, me.fix) }
     LazyColumn(modifier.fillMaxWidth()) {
-        item(key = "header") {
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.weight(1f).height(56.dp).clickable(onClickLabel = "show everyone", role = Role.Button, onClick = onHeader).padding(start = Gutter),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    val r = request
-                    OneLine(
-                        when {
-                            r != null -> "${r.answered.size} of ${r.asked} answered"
-                            members.isEmpty() -> "Just you so far"
-                            members.size == 1 -> "1 other person"
-                            else -> "${members.size} people"
-                        },
-                        MaterialTheme.typography.titleMedium,
-                    )
+        item(key = "actions") {
+            val r = request
+            Row(Modifier.fillMaxWidth().height(64.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                if (members.isNotEmpty()) ActionChip(if (r != null) "${r.answered.size} of ${r.asked} replied" else "Ping group", Icons.Outlined.Radar, "Ask everyone for their location") {
+                    if (r != null) Unit else if (radio.state == LinkState.READY) api.askEveryone() else say("Connect your radio first")
                 }
-                if (members.isNotEmpty() && request == null) TextAction(
-                    if (largeText()) "Ask all" else "Ask everyone for location",
-                    Modifier.padding(end = 8.dp).semantics { contentDescription = "Ask everyone for location" },
-                ) {
-                    if (radio.state == LinkState.READY) api.askEveryone() else say("Connect the radio first")
-                }
+                ActionChip(me.status.ifBlank { "Set status" }, Icons.Outlined.Mood, "My status") { open(Route.You) }
+                ActionChip("Add place", Icons.Outlined.AddLocationAlt, "Add a place") { open(Route.Mark(null)) }
             }
         }
-        items(sorted, key = { it.node }) { m ->
-            PersonRow(m, whereIs(me.fix, m.fix, units), now) { open(Route.Person(m.node)) }
-            Hairline(76.dp)
-        }
+        items(sorted, key = { it.node }) { m -> PersonRow(m, whereIs(me.fix, m.fix, units), now) { onPick(m) } }
         item(key = "you") {
-            Line(
-                "${me.name.ifBlank { "You" }} (you)",
-                detail = me.status.ifBlank { "Set a status, such as camp or heading back" },
-                leading = { Avatar(me.name, me.color) },
-                onClick = { open(Route.You) },
-            )
-            Hairline(76.dp)
+            Line("${me.name.ifBlank { "You" }} (you)", detail = me.status.ifBlank { null }, leading = { Avatar(me.name, me.color, 44.dp) }, onClick = { open(Route.You) })
         }
         item(key = "invite") {
-            Line("Invite someone", titleColor = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 56.dp), onClick = { open(Route.Group) })
+            Line("Invite people", titleColor = MaterialTheme.colorScheme.primary, leading = {
+                Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                }
+            }, onClick = { open(Route.Group) })
         }
     }
 }
 
-/** Laid out like a trail sign: who on the left, how far and which way on the right. */
+@Composable
+private fun ActionChip(text: String, icon: ImageVector, words: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = CircleShape, color = c.secondaryContainer, contentColor = c.onSecondaryContainer, modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp).semantics { contentDescription = "$words. $text" }) {
+        Row(Modifier.padding(start = 14.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = c.primary)
+            Spacer(Modifier.width(8.dp))
+            OneLine(text, MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Who on the left, how far on the right. */
 @Composable
 fun PersonRow(m: Member, where: Where?, now: Long, onClick: () -> Unit) {
     val fix = m.fix
-    val old = fix != null && now - fix.timeMs > 60 * 60_000L
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val far = when {
         where != null && where.close -> "Close by"
         where != null -> where.distance.toString()
-        fix != null -> "Located"
-        else -> "No position"
+        else -> null
     }
-    val when_ = when {
-        fix != null -> listOfNotNull(where?.takeIf { !it.close }?.let { compassShort(it.bearing) }, age(fix.timeMs, now)).joinToString(", ")
-        m.lastHeardMs > 0 -> "Heard ${ageInSentence(m.lastHeardMs, now)}"
-        else -> "Not heard yet"
-    }
-    val low = m.phoneBattery?.takeIf { it <= LOW_BATTERY }?.let { "Phone at $it%" }
-    val status = listOfNotNull(m.status.ifBlank { null }, low).joinToString(". ")
-    val farStyle = if (fix != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium
-    val farColor = if (old || fix == null) quiet else Color.Unspecified
-
+    val seen = if (fix != null) age(fix.timeMs, now).replaceFirstChar { it.uppercase() } else if (m.lastHeardMs > 0) "No location yet" else "Not seen yet"
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = personRowHeight()).padding(horizontal = Gutter, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(m.name, m.color)
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+        Avatar(m.name, m.color, 44.dp)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
             OneLine(m.name, MaterialTheme.typography.titleMedium)
-            if (largeText()) {
-                Text(far, style = farStyle, color = farColor)
-                Text(when_, style = MaterialTheme.typography.bodySmall, color = quiet)
-            }
-            if (status.isNotEmpty()) OneLine(status, MaterialTheme.typography.bodyMedium, color = quiet)
+            OneLine(listOfNotNull(m.status.ifBlank { null }, seen).joinToString(" \u00b7 "), MaterialTheme.typography.bodyMedium, color = quiet)
+            if (largeText() && far != null) Text(far, style = MaterialTheme.typography.titleSmall)
         }
-        if (!largeText()) Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
-            Text(far, style = farStyle, color = farColor)
-            Text(when_, style = MaterialTheme.typography.bodySmall, color = quiet)
-        }
+        if (!largeText() && far != null) Text(far, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp))
     }
 }

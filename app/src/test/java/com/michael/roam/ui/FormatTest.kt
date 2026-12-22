@@ -1,6 +1,9 @@
 package com.michael.roam.ui
 
 import com.michael.roam.model.*
+import com.michael.roam.model.Thread
+import com.michael.roam.radio.Err
+import com.michael.roam.radio.Wire
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -117,8 +120,71 @@ class FormatTest {
         val items = rows.filterIsInstance<ThreadRow.Item>()
         assertEquals(listOf(1L, 2, 4, 5, 6), items.filter { it.first }.map { it.message.id })
         assertEquals(listOf(1L, 3, 4, 5, 8), items.filter { it.last }.map { it.message.id })
-        assertEquals("newest of mine, and anything unsettled", listOf(6L, 8), items.filter { it.showDelivery }.map { it.message.id })
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test fun anSosBreaksARun() {
+        val t = ms(2026, 12, 21, 12, 0)
+        val items = threadRows(listOf(msg(1, 1, t), msg(2, 1, t + 1).copy(kind = MessageKind.SOS), msg(3, 1, t + 2), msg(4, 1, t + 3)), now, zone).filterIsInstance<ThreadRow.Item>()
+        assertEquals(listOf(true, true, true, false), items.map { it.first })
+        assertEquals(listOf(true, true, false, true), items.map { it.last })
+    }
+
+    @Test fun ticksClaimOnlyWhatWasProved() {
+        fun group(d: Delivery) = msg(1, 9, now, true, d)
+        fun private(d: Delivery) = group(d).copy(thread = 5)
+        assertEquals(listOf(Tick.CLOCK, Tick.CLOCK, Tick.ONE, Tick.ONE, Tick.TWO, Tick.FAILED), Delivery.entries.map { tickFor(private(it)) })
+        assertFalse("never two for the group", Delivery.entries.any { tickFor(group(it)) == Tick.TWO })
+        Delivery.entries.forEach { d -> listOf(group(d), private(d)).forEach { assertTrue(tickMeaning(it, null).endsWith(".")) } }
+        assertEquals("This reached Ana's radio. That doesn't show whether it's been read.", tickMeaning(private(Delivery.DELIVERED), "Ana"))
+    }
+
+    @Test fun failuresDontDenyWhatMayHaveGoneOut() {
+        fun line(problem: String?) = failedLine(msg(1, 9, now, true, Delivery.FAILED).copy(problem = problem))
+        assertEquals("Not sent. Tap to try again", line(null))
+        assertEquals("Not sent. Tap to try again", line(Wire.reason(9, false)))
+        assertEquals("Not confirmed. Tap to try again", line("The radio never confirmed this. It may have gone out."))
+        assertEquals("Not confirmed. Tap to try again", line(Wire.reason(Err.MAX_RETRANSMIT, false)))
+        assertEquals("Not confirmed. Tap to try again", line(Wire.reason(1, false)))
+        assertEquals("Not confirmed. Tap to try again", line(Wire.reason(8, false)))
+        val failed = msg(1, 9, now, true, Delivery.FAILED)
+        assertTrue(canRetry(failed)); assertTrue(canRetry(failed.copy(kind = MessageKind.PLACE)))
+        assertFalse(canRetry(failed.copy(kind = MessageKind.SOS))); assertFalse(canRetry(failed.copy(kind = MessageKind.SAFE))); assertFalse(canRetry(failed.copy(mine = false)))
+    }
+
+    @Test fun chatListLines() {
+        fun p(m: Message?, id: Long = GROUP) = preview(Thread(id, "T", m?.copy(thread = id), 0, false))
+        assertEquals("Say hi to everyone", p(null)); assertEquals("Tap to say hi", p(null, 5))
+        assertEquals("n1: x", p(msg(1, 1, now))); assertEquals("x", p(msg(1, 1, now), 5)); assertEquals("x", p(msg(1, 9, now, true)))
+        assertEquals("n1: Marked Camp", p(msg(1, 1, now).copy(kind = MessageKind.PLACE, text = "Camp")))
+        assertEquals("n1 sent an SOS", p(msg(1, 1, now).copy(kind = MessageKind.SOS))); assertEquals("You said you're safe", p(msg(1, 9, now, true).copy(kind = MessageKind.SAFE)))
+        val sos = msg(1, 9, now, true).copy(kind = MessageKind.SOS)
+        assertEquals("You sent an SOS", eventWords(sos)); assertEquals("not claimed before it's sent", "Your SOS", eventWords(sos.copy(delivery = Delivery.WAITING)))
+        fun t(at: Long) = listTime(at, now, true, zone)
+        assertEquals("13:59", t(now - 60_000)); assertEquals("Yesterday", t(ms(2026, 12, 20, 23, 0))); assertEquals("Friday", t(ms(2026, 12, 18, 1))); assertEquals("Dec 3", t(ms(2026, 12, 3, 9)))
+        assertEquals("Last seen 5 min ago", lastSeen(Member(1, "A", lastHeardMs = now - 300_000), now)); assertEquals("Not heard yet", lastSeen(Member(1, "A"), now))
+        assertEquals("Only you so far", peopleCount(0)); assertEquals("6 people", peopleCount(5))
+    }
+
+    @Test fun composerSaysWhenMessagesWait() {
+        val ok = RadioStatus(LinkState.READY, crewChannelActive = true)
+        assertNull(composerNote(ok))
+        assertEquals("Radio not connected. Messages will send later.", composerNote(ok.copy(state = LinkState.LOST)))
+        assertEquals("Radio not set up yet. Messages will send later.", composerNote(ok.copy(crewChannelActive = false)))
+        assertEquals("Radio not set up yet. Messages will send later.", composerNote(ok.copy(regionNeeded = true)))
+    }
+
+    @Test fun sharedLocationNameFitsTheRadio() {
+        assertEquals("Michael's location", myPlaceName("Michael", 29))
+        val long = myPlaceName("é".repeat(12), 29)
+        assertTrue(utf8Size(long) <= 29); assertTrue(long.endsWith("é's location"))
+    }
+
+    @Test fun namesReadInEveryColour() {
+        for (on in listOf(0xFFFFFF, 0x26262B, 0x453B80, 0xE4DCFD)) for (r in 0..255 step 51) for (g in 0..255 step 51) for (b in 0..255 step 51) {
+            assertTrue(contrast(readable(r shl 16 or (g shl 8) or b, on), on) >= 4.5)
+        }
+        assertEquals("left alone when it already reads", 0xFF000000.toInt(), readable(0x000000, 0xFFFFFF))
     }
 
     @Test fun stripIsQuietOnlyWhenHealthy() {
@@ -141,6 +207,9 @@ class FormatTest {
         val relayed = sosReport(none.copy(timesSent = 2, lastSentMs = now, relayed = true), true, now)
         assertEquals("Passed on by another radio", relayed.headline)
         assertEquals(listOf(true, true, false, false), relayed.steps.map { it.done })
+        assertEquals("2 times, last just now", relayed.steps[0].detail)
+        assertEquals("Just now", sosReport(none.copy(timesSent = 1, lastSentMs = now), true, now).steps[0].detail)
+        assertTrue("nothing pending reads as done", sosReport(none, true, now).steps.drop(1).all { it.text.startsWith("Waiting for") })
         assertEquals("Seen by Ana", sosReport(none.copy(timesSent = 1, seenBy = listOf("Ana")), true, now).headline)
         assertEquals("Ana and Ben are coming", sosReport(none.copy(timesSent = 1, coming = listOf("Ana", "Ben")), true, now).headline)
     }

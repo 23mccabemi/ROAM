@@ -64,4 +64,4 @@ Every push to `main` that passes its tests becomes a release, signed on GitHub w
 
 ## License
 
-[MIT](LICENSE). Works with Meshtastic, which is a separate project and doesn't endorse ROAM. The Public Sans typeface is under the [SIL Open Font License](docs/PublicSans-LICENSE.txt).
+[MIT](LICENSE). Works with Meshtastic, which is a separate project and doesn't endorse ROAM.

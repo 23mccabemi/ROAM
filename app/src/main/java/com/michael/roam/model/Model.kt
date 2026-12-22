@@ -143,8 +143,8 @@ enum class Units { FEET_MILES, METRIC }
 
 data class Settings(
     val pace: LocationPace = LocationPace.NORMAL,
-    val theme: ThemeChoice = ThemeChoice.AUTO,
-    val baseMap: BaseMap = BaseMap.TOPO,
+    val theme: ThemeChoice = ThemeChoice.DARK,
+    val baseMap: BaseMap = BaseMap.STREETS,
     val units: Units = Units.FEET_MILES,
     val autoUpdate: Boolean = true,
 )

@@ -1,7 +1,6 @@
 package com.michael.roam.ui.parts
 
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +68,7 @@ import com.michael.roam.ui.theme.redNight
 /** Everything lines up on this left edge. */
 val Gutter = 20.dp
 
-/** A full screen: back, a large title, then content that scrolls. [bottom] stays put above the keyboard. */
+/** A full screen: a bar with back and the title, then content that scrolls. [bottom] stays put above the keyboard. */
 @Composable
 fun Page(
     title: String,
@@ -82,13 +81,13 @@ fun Page(
     // Surface also stops touches reaching the map underneath.
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).statusBarsPadding().navigationBarsPadding().imePadding()) {
-            if (onBack != null) Bar(onBack, actions) else Spacer(Modifier.height(32.dp))
+            if (onBack != null) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(onBack)
+                Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+                actions()
+            }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 8.dp, bottom = 16.dp).semantics { heading() },
-                )
+                if (onBack == null) BigTitle(title) else Spacer(Modifier.height(8.dp))
                 content()
                 Spacer(Modifier.height(32.dp))
             }
@@ -97,13 +96,26 @@ fun Page(
     }
 }
 
+/** The title of a tab or a first-run step. */
 @Composable
-private fun Bar(onBack: () -> Unit, actions: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BackButton(onBack)
-        Spacer(Modifier.weight(1f))
-        actions()
-    }
+fun BigTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.headlineLarge, modifier = modifier.padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 12.dp).semantics { heading() })
+}
+
+/** Rows that belong together, on a rounded card. */
+@Composable
+fun CardGroup(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (title != null) Section(title) else Spacer(Modifier.height(12.dp))
+    Surface(
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) { Column(Modifier.padding(vertical = 4.dp), content = content) }
+}
+
+/** The icon at the start of a row. */
+@Composable
+fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
 }
 
 @Composable
@@ -120,7 +132,7 @@ fun Section(title: String) {
         title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = Gutter, end = Gutter, top = 32.dp, bottom = 4.dp).semantics { heading() },
+        modifier = Modifier.padding(start = Gutter, end = Gutter, top = 20.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
@@ -161,7 +173,7 @@ fun Line(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
-            .heightIn(min = 60.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = Gutter, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -186,7 +198,7 @@ fun largeText(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fon
 @Composable
 fun SwitchLine(title: String, detail: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).heightIn(min = 60.dp).padding(horizontal = Gutter, vertical = 10.dp),
+        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -204,8 +216,8 @@ fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = CircleShape,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 
@@ -214,12 +226,12 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = 
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 
@@ -238,11 +250,11 @@ fun IconAction(icon: ImageVector, label: String, tint: Color = MaterialTheme.col
 /** The same colour and letters as the person's pin on the map. */
 @Composable
 fun Avatar(name: String, color: Int, size: Dp = 40.dp) {
-    val (fill, ink) = memberColor(color)
+    val fill = memberColor(color)
     // Measured in dp, so the letters stay inside the circle at any text size.
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.foundation.layout.Box(Modifier.size(size).clip(CircleShape).background(fill).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text(initials(name), color = ink, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(density) { (size * 0.36f).toSp() }))
+        Text(initials(name), color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(density) { (size * 0.36f).toSp() }))
     }
 }
 
@@ -256,11 +268,10 @@ fun OneLine(text: String, style: TextStyle, modifier: Modifier = Modifier, color
 fun Choice(text: String, selected: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
-        selected = selected, onClick = onClick, shape = MaterialTheme.shapes.small,
-        color = if (selected) c.primaryContainer else Color.Transparent,
-        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        border = BorderStroke(1.dp, if (selected) c.primary else c.outlineVariant),
-        modifier = Modifier.heightIn(min = 48.dp),
+        selected = selected, onClick = onClick, shape = CircleShape,
+        color = if (selected) c.primaryContainer else c.secondaryContainer,
+        contentColor = if (selected) c.onPrimaryContainer else c.onSecondaryContainer,
+        modifier = Modifier.heightIn(min = 44.dp),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { Text(text, style = MaterialTheme.typography.bodyMedium) }
     }
@@ -303,9 +314,9 @@ fun Modifier.nightRed(on: Boolean): Modifier = when {
 fun RoamDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).nightRed(LocalRedNight.current),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).nightRed(LocalRedNight.current),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 8.dp), content = content)
         }

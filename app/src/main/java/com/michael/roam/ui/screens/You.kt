@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.michael.roam.engine.RoamApi
+import com.michael.roam.model.Member
 import com.michael.roam.ui.fitBytes
 import com.michael.roam.ui.parts.*
 import com.michael.roam.ui.theme.MemberPalette
@@ -52,11 +54,22 @@ fun YouScreen(api: RoamApi, onBack: () -> Unit) {
     var status by rememberSaveable { mutableStateOf(me.status) }
     var name by rememberSaveable { mutableStateOf(me.name) }
 
-    Page("You", onBack) {
+    val members by api.members.collectAsStateWithLifecycle()
+    Page("My profile", onBack) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Avatar(name.ifBlank { me.name }, me.color, 96.dp)
+        }
+        SaveField(name, { name = fitBytes(it, MAX_PERSON_NAME_BYTES) }, "Name", changed = name.isNotBlank() && name.trim() != me.name, "Save name") {
+            api.setProfile(name.trim(), me.color)
+            focus.clearFocus()
+        }
+
+        Section("My color")
+        ColorPicker(me.color, members) { api.setProfile(me.name, it) }
+
         Section("Status")
-        Small("Shown next to your name. Everyone in the group sees it.")
         FlowRow(
-            Modifier.padding(horizontal = Gutter, vertical = 8.dp),
+            Modifier.padding(horizontal = Gutter, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Presets.forEach { p ->
@@ -69,22 +82,14 @@ fun YouScreen(api: RoamApi, onBack: () -> Unit) {
                 }
             }
         }
-        SaveField(status, { status = fitBytes(it, MAX_STATUS_BYTES) }, "Or write your own", changed = status.trim() != me.status, "Save status") {
+        SaveField(status, { status = fitBytes(it, MAX_STATUS_BYTES) }, "Write your own", changed = status.trim() != me.status, "Save status") {
             api.setStatus(status.trim())
             focus.clearFocus()
         }
 
-        Section("Location")
-        SwitchLine("Share my location", if (me.sharing) "Your group can see where you are." else "Only an SOS sends your position.", me.sharing) { api.setSharing(it) }
-
-        Section("Name")
-        SaveField(name, { name = fitBytes(it, MAX_PERSON_NAME_BYTES) }, "Name", changed = name.isNotBlank() && name.trim() != me.name, "Save name") {
-            api.setProfile(name.trim(), me.color)
-            focus.clearFocus()
+        CardGroup {
+            SwitchLine("Share my location", if (me.sharing) "Your group can see you" else "Only an SOS sends where you are", me.sharing) { api.setSharing(it) }
         }
-
-        Section("Color on the map")
-        ColorPicker(me.color) { api.setProfile(me.name, it) }
     }
 }
 
@@ -103,19 +108,25 @@ private fun SaveField(value: String, onChange: (String) -> Unit, label: String, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColorPicker(current: Int, onPick: (Int) -> Unit) {
+private fun ColorPicker(current: Int, members: List<Member>, onPick: (Int) -> Unit) {
     val chosen = Math.floorMod(current, MemberPalette.size)
-    FlowRow(Modifier.padding(horizontal = Gutter - 6.dp, vertical = 4.dp).selectableGroup()) {
-        MemberPalette.forEachIndexed { i, (fill, ink) ->
+    val taken = members.groupBy { Math.floorMod(it.color, MemberPalette.size) }
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup(), maxItemsInEachRow = 6, horizontalArrangement = Arrangement.SpaceBetween) {
+        MemberPalette.forEachIndexed { i, fill ->
+            val who = taken[i]?.joinToString(", ") { it.name }
             Box(
-                Modifier.size(56.dp).selectable(selected = i == chosen, role = Role.RadioButton, onClick = { onPick(i) }).semantics { contentDescription = "Color ${i + 1}" },
+                Modifier.size(56.dp).selectable(selected = i == chosen, role = Role.RadioButton, onClick = { onPick(i) })
+                    .semantics { contentDescription = "Color ${i + 1}" + if (who != null) ", also used by $who" else "" },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(fill).then(if (i == chosen) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) { if (i == chosen) Icon(Icons.Outlined.Check, contentDescription = null, tint = ink) }
+                Box(Modifier.size(if (i == chosen) 48.dp else 40.dp).then(if (i == chosen) Modifier.border(2.5.dp, fill, CircleShape).padding(5.dp) else Modifier).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                    if (i == chosen) Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White)
+                    // The initial of whoever has it already, so two people don't end up alike by accident.
+                    else if (who != null) Text(who.take(1).uppercase(), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                }
             }
         }
     }
+    val clash = taken[chosen]
+    if (clash != null) Small("${clash.first().name} has this color too.")
 }

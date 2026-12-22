@@ -55,6 +55,8 @@ class RoamEngine(
 
     private val seenPackets = recent<Pair<NodeNum, Long>, Unit>(1000)
     private val flights = recent<Long, Flight>(500)
+    /** Packets the map shows leaving, and who they're for. */
+    private val shownPackets = recent<Long, ThreadId>(100)
     /** Every try of my running SOS, and whether the radio accepted it. */
     private val sosPackets = recent<Long, Boolean>(200)
     private val safePackets = recent<Long, Unit>(20)
@@ -99,6 +101,7 @@ class RoamEngine(
     private val requestFlow = MutableStateFlow<LocationRequest?>(null)
     private val samePersonFlow = MutableStateFlow<Pair<Member, Member>?>(null)
     private val noticeFlow = MutableSharedFlow<String>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val sentFlow = MutableSharedFlow<ThreadId>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val threadFlows = ConcurrentHashMap<ThreadId, MutableStateFlow<List<Message>>>()
 
     override val me: StateFlow<Me> = meFlow
@@ -114,6 +117,7 @@ class RoamEngine(
     override val found: StateFlow<List<FoundRadio>> = link.found
     override val scanning: StateFlow<Boolean> = link.scanning
     override val samePerson: StateFlow<Pair<Member, Member>?> = samePersonFlow
+    override val sent: SharedFlow<ThreadId> = sentFlow.asSharedFlow()
     override val notices: SharedFlow<String> = noticeFlow.asSharedFlow()
 
     override fun messages(thread: ThreadId): StateFlow<List<Message>> {
@@ -198,7 +202,12 @@ class RoamEngine(
      * Hands a packet to the radio. What's meant for the group carries the group's key, and the radio lets it go only
      * on a channel with that key: by the time it's sent, this may be another radio or another channel.
      */
-    private fun air(p: OutPacket): Long = link.send(if (p.to == BROADCAST) p.copy(channelKey = checkNotNull(crewKey).key) else p)
+    private fun air(p: OutPacket): Long {
+        val id = link.send(if (p.to == BROADCAST) p.copy(channelKey = checkNotNull(crewKey).key) else p)
+        // ROAM's own small packets are housekeeping, apart from a question somebody asked.
+        if (p.port != Port.PRIVATE || RoamPacket.decode(p.payload) == RoamPacket.AskLocation) shownPackets[id] = p.to
+        return id
+    }
 
     private fun setPace() = location.setPace(saved.settings.pace, urgent = saved.mySos != null, sharing = saved.sharing)
 
@@ -584,6 +593,7 @@ class RoamEngine(
     }
 
     private fun accepted(id: Long) {
+        shownPackets.remove(id)?.let { sentFlow.tryEmit(it) }
         val now = now()
         flights[id]?.let { flight ->
             flight.sinceMs = now

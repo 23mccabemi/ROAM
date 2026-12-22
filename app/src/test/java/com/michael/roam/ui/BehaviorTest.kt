@@ -85,7 +85,7 @@ class BehaviorTest {
     @Test fun draftsOutliveTheScreen() {
         val api = FakeRoam.hikers()
         start(api, "thread:$GROUP")
-        rule.onNodeWithText("Message the group").performTextInput("Half a thought")
+        rule.onNodeWithText("Message").performTextInput("Half a thought")
         rule.waitForIdle()
         assertEquals("Half a thought", UiStore(app).draft(GROUP))
         rule.onNodeWithContentDescription("Send").performClick()

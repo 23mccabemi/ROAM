@@ -7,20 +7,18 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.math.tan
 
 // Web Mercator sums, with the world as a 0..1 square. No Android types, covered by MapMathTest.
 
 private const val MAX_LAT = 85.051128
 private const val WORLD_DP = 512.0
-private const val EARTH_M = 6_371_000.0
+private const val EQUATOR_M = 40_075_016.7
 
 internal fun worldX(lon: Double) = (lon + 180.0) / 360.0
 internal fun worldY(lat: Double): Double {
@@ -32,6 +30,9 @@ internal fun fromWorld(x: Double, y: Double) =
 
 /** Width of the whole world on screen, in dp. */
 internal fun worldDp(zoom: Double) = WORLD_DP * 2.0.pow(zoom)
+
+/** How long a meter on the ground is on screen, in dp. */
+internal fun dpPerMeter(lat: Double, zoom: Double) = worldDp(zoom) / (EQUATOR_M * cos(Math.toRadians(lat.coerceIn(-MAX_LAT, MAX_LAT))))
 
 data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double)
 
@@ -59,71 +60,10 @@ internal fun fitView(points: List<GeoPoint>, widthDp: Double, heightDp: Double, 
     return View(fromWorld((x0 + x1) / 2, (y0 + y1) / 2), zoom)
 }
 
-/** A circle on the ground, as a closed ring. */
-internal fun groundCircle(center: GeoPoint, meters: Double, steps: Int = 48): List<GeoPoint> {
-    val dLat = Math.toDegrees(meters / EARTH_M)
-    val dLon = dLat / max(0.01, cos(Math.toRadians(center.lat)))
-    return (0..steps).map { i ->
-        val a = 2 * PI * (i % steps) / steps
-        GeoPoint(center.lat + dLat * cos(a), center.lon + dLon * sin(a))
-    }
-}
-
 /** How much a position can still be trusted. */
 enum class Freshness { FRESH, AGING, OLD }
 
 internal fun freshness(timeMs: Long, now: Long): Freshness {
     val min = (now - timeMs) / 60_000
     return if (min < 5) Freshness.FRESH else if (min < 30) Freshness.AGING else Freshness.OLD
-}
-
-internal class Pin<K>(val key: K, val point: GeoPoint)
-
-internal class Bunch<K>(
-    val keys: List<K>,
-    val points: List<GeoPoint>,
-    /** Where to draw each pin. Null when there are too many, so one count is drawn at [center]. */
-    val spread: List<GeoPoint>?,
-    val center: GeoPoint,
-)
-
-/** Above this many in one spot, a count is clearer than a ring, until the map is zoomed right in. */
-private const val RING_LIMIT = 6
-private const val ALWAYS_SPREAD_ZOOM = 16.5
-
-/**
- * Pins closer together than [gapDp] are set out in a ring around their middle, so each can be read
- * and tapped. [fixed] points (me, an SOS) keep their place and the ring goes around them.
- */
-internal fun <K> bunches(pins: List<Pin<K>>, fixed: List<GeoPoint>, zoom: Double, gapDp: Double = 34.0): List<Bunch<K>> {
-    val scale = worldDp(zoom)
-    fun dist(a: GeoPoint, b: GeoPoint) = hypot((worldX(a.lon) - worldX(b.lon)) * scale, (worldY(a.lat) - worldY(b.lat)) * scale)
-    val left = pins.toMutableList()
-    val out = ArrayList<Bunch<K>>()
-    while (left.isNotEmpty()) {
-        val group = arrayListOf(left.removeAt(0))
-        // Measured from the first pin, not hop by hop: a line of people along a trail isn't one group.
-        val near = left.filter { dist(it.point, group[0].point) < gapDp }
-        group += near
-        left.removeAll(near.toSet())
-        val anchor = fixed.filter { dist(it, group[0].point) < gapDp }.minByOrNull { dist(it, group[0].point) }
-        val cx = group.map { worldX(it.point.lon) }.average()
-        val cy = group.map { worldY(it.point.lat) }.average()
-        val center = anchor ?: fromWorld(cx, cy)
-        val spread = when {
-            group.size == 1 && anchor == null -> listOf(group[0].point)
-            group.size > RING_LIMIT && zoom < ALWAYS_SPREAD_ZOOM -> null
-            else -> {
-                // Wider than tall, because the names underneath are.
-                val r = max(if (anchor != null) 40.0 else 24.0, group.size * 46.0 / (2 * PI))
-                val start = if (group.size == 2) 0.0 else -PI / 2
-                group.indices.map { i ->
-                    val a = start + 2 * PI * i / group.size
-                    fromWorld(worldX(center.lon) + r * 1.3 * cos(a) / scale, worldY(center.lat) + r * sin(a) / scale)
-                }
-            }
-        }
-        out += Bunch(group.map { it.key }, group.map { it.point }, spread, center)
-    }
-    return out
 }

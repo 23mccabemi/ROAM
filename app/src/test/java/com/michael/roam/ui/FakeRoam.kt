@@ -32,6 +32,7 @@ class FakeRoam(
     override val found = MutableStateFlow<List<FoundRadio>>(emptyList())
     override val scanning = MutableStateFlow(false)
     override val samePerson = MutableStateFlow<Pair<Member, Member>?>(null)
+    override val sent = MutableSharedFlow<ThreadId>(extraBufferCapacity = 8)
     override val notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     override fun messages(thread: ThreadId) = chatFlows.getOrPut(thread) { MutableStateFlow(emptyList()) }
