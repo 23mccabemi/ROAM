@@ -7,7 +7,14 @@ tap '^Not now$'
 tap 'Map type' && { shot map-type; tap '^Streets$'; sleep 8; shot streets; }
 tap 'Mark a place' && { shot mark; tap '^Name$'; adb shell input text Camp; adb shell input keyevent 111; sleep 1; tap 'Share with the group'; sleep 2; shot after-mark; }
 tap '^Messages$|new message' && { sleep 1; shot messages; tap 'Message the group' && { adb shell input text hello; sleep 1; tap '^Send'; sleep 1; shot sent; }; adb shell input keyevent 111; adb shell input keyevent 4; sleep 1; }
-adb shell input keyevent 4; sleep 1
-tap '^Settings$' && { sleep 1; shot settings; tap 'offline' && { sleep 3; shot offline; tap 'Save a map area' && { sleep 6; shot save-area; }; }; }
+restart() { adb shell am force-stop com.michael.roam.debug; adb shell am start -W -n com.michael.roam.debug/com.michael.roam.MainActivity > /dev/null; sleep 6; }
+restart
+tap '^Settings$' && { sleep 1; shot settings; tap '^Offline maps' && { sleep 3; shot offline; tap 'Save a map area' && { sleep 8; tap '^My location$'; sleep 6; shot save-area
+  tap '^Save this area$' && { shot name-area; tap '^Save$'; sleep 75; shot saved-area; }; }; }; }
+# No internet at all: the saved area has to draw.
+adb shell cmd connectivity airplane-mode enable; sleep 3; restart; sleep 4; shot airplane-map
+adb shell cmd connectivity airplane-mode disable; sleep 5
+# An SOS with no radio has to start, wait loudly and survive a restart.
+tap '^SOS$' && { shot sos; tap 'Send without holding' && { sleep 1; shot sos-confirm; tap '^Send( SOS)?$'; sleep 2; shot sos-on; restart; shot sos-after-restart; adb shell dumpsys notification --noredact | grep -A3 'pkg=com.michael.roam' | grep -iE 'android.title|channel' > smoke/notifications.txt; tap "I.m safe" ; sleep 1; shot sos-safe; }; }
 adb shell am start -n com.michael.roam.debug/com.michael.roam.MainActivity --es open radio; sleep 3; shot open-radio
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; shot landscape; adb shell settings put system user_rotation 0; sleep 2

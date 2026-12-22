@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.michael.roam.engine.RoamApi
+import com.michael.roam.map.about
 import com.michael.roam.model.*
 import com.michael.roam.model.Thread
 import com.michael.roam.ui.*
@@ -329,7 +330,7 @@ private fun NoticeBar(text: String, action: String, onAction: () -> Unit, other:
 private fun MapTypeDialog(current: BaseMap, onDismiss: () -> Unit, onPick: (BaseMap) -> Unit, onOffline: () -> Unit) {
     RoamDialog(onDismiss) {
         DialogTitle("Map type")
-        Options(BaseMap.entries, current, title = { baseMapName(it) }, onPick = onPick)
+        Options(BaseMap.entries, current, title = { baseMapName(it) }, detail = { it.about() }, onPick = onPick)
         Hairline(0.dp)
         Line("Save maps for offline use", onClick = onOffline)
     }

@@ -63,13 +63,13 @@ class ScreensTest {
 
     @After fun reset() = RuntimeEnvironment.setQualifiers("w411dp-h891dp-xxhdpi")
 
-    private fun shot(name: String, theme: ThemeChoice = ThemeChoice.LIGHT, small: Boolean = false, tall: Boolean = false, font: Float = 1f, content: @Composable () -> Unit) {
+    private fun shot(name: String, theme: ThemeChoice = ThemeChoice.LIGHT, small: Boolean = false, tall: Boolean = false, font: Float = 1f, filter: Boolean = true, content: @Composable () -> Unit) {
         RuntimeEnvironment.setQualifiers(if (small) "w360dp-h740dp-xxhdpi" else if (tall) "w411dp-h1700dp-xxhdpi" else "w411dp-h891dp-xxhdpi")
         captureRoboImage(filePath = File(out, "$name.png").path) {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, font), LocalRedNight provides (theme == ThemeChoice.RED), com.michael.roam.ui.parts.LocalStill provides true) {
                 RoamTheme(theme) {
-                    Surface(Modifier.fillMaxSize().nightRed(theme == ThemeChoice.RED), color = MaterialTheme.colorScheme.background) { content() }
+                    Surface(Modifier.fillMaxSize().nightRed(filter && theme == ThemeChoice.RED), color = MaterialTheme.colorScheme.background) { content() }
                 }
             }
         }
@@ -83,7 +83,7 @@ class ScreensTest {
     /** The whole app, as MainActivity shows it. */
     private fun app(name: String, api: FakeRoam, theme: ThemeChoice = ThemeChoice.LIGHT, small: Boolean = false, font: Float = 1f) {
         api.settings.value = api.settings.value.copy(theme = theme)
-        shot(name, theme, small, font = font) { RoamRoot(api, FakeSlots, null, {}, { _, _ -> }) }
+        shot(name, theme, small, font = font, filter = false) { RoamRoot(api, FakeSlots, null, {}, { _, _ -> }) }
     }
 
     @Test fun home() {

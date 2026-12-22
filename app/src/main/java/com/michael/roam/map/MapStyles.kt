@@ -8,7 +8,8 @@ import com.michael.roam.model.BaseMap
  * AreasTest fails when the two differ.
  */
 
-internal const val HOSTED = "https://raw.githubusercontent.com/23mccabemi/ROAM/main/map/"
+/** Debug builds point at their own commit, so a changed style can be tested before it reaches main. */
+internal const val HOSTED = "https://raw.githubusercontent.com/23mccabemi/ROAM/" + com.michael.roam.BuildConfig.STYLE_REF + "/map/"
 
 /**
  * "latest" instead of OpenFreeMap's dated address, on purpose. The dated one changes every week, and

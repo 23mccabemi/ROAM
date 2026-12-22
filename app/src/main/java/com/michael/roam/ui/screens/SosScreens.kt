@@ -209,8 +209,8 @@ private fun OnRedButton(text: String, modifier: Modifier = Modifier, filled: Boo
     Button(
         onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().heightIn(min = 60.dp),
         // The darker tint keeps white text readable on the brighter red of the dark theme too.
-        colors = if (filled) ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF7A150D))
-        else ButtonDefaults.buttonColors(containerColor = Color.Black.copy(alpha = 0.28f), contentColor = c.onSos),
+        colors = if (filled) ButtonDefaults.buttonColors(containerColor = c.onSos, contentColor = if (c.sos == Color.White) Color.White else Color(0xFF7A150D))
+        else ButtonDefaults.buttonColors(containerColor = Color.Black.copy(alpha = if (c.sos == Color.White) 0.12f else 0.28f), contentColor = c.onSos),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 

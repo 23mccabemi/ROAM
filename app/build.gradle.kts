@@ -38,8 +38,12 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("String", "STYLE_REF", "\"${System.getenv("GITHUB_SHA") ?: "main"}\"")
+        }
         release {
+            buildConfigField("String", "STYLE_REF", "\"main\"")
             isMinifyEnabled = false
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = signingConfigs.findByName("release")
