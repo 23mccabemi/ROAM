@@ -26,8 +26,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 
 enum class Need(val permissions: List<String>, /** The ones that must be granted. */ val needed: List<String> = permissions) {
     RADIO(
-        if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
         // Before Android 12, finding Bluetooth devices counts as knowing where you are.
+        else listOf(Manifest.permission.ACCESS_FINE_LOCATION),
+        // Broadcasting is only for being found up close. The radio works without it.
+        needed = if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else listOf(Manifest.permission.ACCESS_FINE_LOCATION),
     ),
     // Android makes apps ask for both, but only the precise one is any use for finding people.

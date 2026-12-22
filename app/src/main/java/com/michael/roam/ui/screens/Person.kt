@@ -22,12 +22,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.michael.roam.engine.RoamApi
 import com.michael.roam.model.*
 import com.michael.roam.ui.*
 import com.michael.roam.ui.parts.*
 import com.michael.roam.ui.theme.LocalRoamColors
+
+private const val LIGHT_M = 300.0
 
 @Composable
 fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () -> Unit) {
@@ -44,6 +47,13 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
     var replacing by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
     val fix = m.fix
+    val close = api.closeBy.collectAsStateWithLifecycle().value?.takeIf { it.node == node }
+    val where = whereIs(me.fix, fix, settings.units)
+    // Only while this screen is showing: listening and asking both cost battery.
+    LifecycleStartEffect(api, node) {
+        api.seek(node)
+        onStopOrDispose { api.seek(null) }
+    }
 
     Page(m.name, onBack, bottom = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,7 +62,10 @@ fun PersonScreen(api: RoamApi, node: NodeNum, open: (Route) -> Unit, onBack: () 
             MainButton("Message", Modifier.weight(1f)) { open(Route.Chat(m.node)) }
         }
     }) {
-        WhereBlock(me, fix, settings.units, m.name, now)
+        if (useCloseBlock(where, close)) CloseBlock(m.name, m.color, close) else WhereBlock(me, fix, settings.units, m.name, now)
+        // Far away a light can't be seen, so it isn't offered.
+        if (close?.light != null || close?.strength != null || where == null || where.meters < LIGHT_M)
+            LightCard(m.name, m.color, close?.light, canAsk = radio.state == LinkState.READY && m.canMessagePrivately, onAsk = { api.askLight(m.node) }, onStop = api::stopLight)
 
         CardGroup {
             Line("Last seen", value = if (m.lastHeardMs > 0) age(m.lastHeardMs, now) else "Not yet")

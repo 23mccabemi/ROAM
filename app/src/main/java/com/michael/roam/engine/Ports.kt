@@ -69,6 +69,8 @@ interface Alerts {
     fun mySosStuck(reason: String?)
     /** My own SOS has been repeated for as long as it will be. False takes the notification away. */
     fun mySosStopped(stopped: Boolean)
+    /** Someone wants this phone to light up. Null when that's over. Rings while [ring] is true. */
+    fun light(request: LightRequest?, ring: Boolean)
     /** Null takes the warning away. */
     fun lowRadioBattery(percent: Int?)
     fun clearAll()

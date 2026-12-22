@@ -161,8 +161,18 @@ class FakeAlerts : Alerts {
     override fun clearPlace(id: Long) = Unit
     override fun sos(open: List<CrewSos>, alarm: Boolean) { this.alarm = alarm }
     override fun mySosStuck(reason: String?) { stuck = reason }
+    var light: LightRequest? = null
+    var ringing = false
+    override fun light(request: LightRequest?, ring: Boolean) { light = request; ringing = ring }
     override fun lowRadioBattery(percent: Int?) = Unit
     override fun clearAll() = Unit
+}
+
+class FakeNearby : Nearby {
+    var shouting: (() -> ByteArray)? = null
+    var heard: ((ByteArray, Int) -> Unit)? = null
+    override fun shout(next: (() -> ByteArray)?) { shouting = next }
+    override fun listen(heard: ((ByteArray, Int) -> Unit)?) { this.heard = heard }
 }
 
 class FakeHost : Host {
@@ -185,11 +195,12 @@ class Phone(val time: FakeTime, val name: String, node: NodeNum) {
     val location = FakeLocation()
     val alerts = FakeAlerts()
     val host = FakeHost()
+    val nearby = FakeNearby()
     val errors = mutableListOf<Throwable>()
     private var scope = CoroutineScope(SupervisorJob() + time)
     var engine = build()
 
-    private fun build() = RoamEngine(radio, store, vault, location, alerts, host, time, scope, Random(radio.node.toInt()), { errors += it })
+    private fun build() = RoamEngine(radio, store, vault, location, alerts, host, time, scope, Random(radio.node.toInt()), { errors += it }, nearby)
 
     /** The app is killed and opened again. The radio starts out of reach. */
     fun restart() {

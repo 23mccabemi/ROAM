@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import com.michael.roam.engine.BleNearby
 import com.michael.roam.engine.Clock
 import com.michael.roam.engine.Host
 import com.michael.roam.engine.KeyVault
@@ -117,7 +118,7 @@ class RoamApp : Application() {
         }
         return RoamEngine(
             BleRadio(this, scope), Store(this), KeyVault(), location, Notifications(this), host, Clock.System, scope,
-            onError = { Log.e("ROAM", "Something went wrong", it) },
+            onError = { Log.e("ROAM", "Something went wrong", it) }, nearby = BleNearby(this),
         )
     }
 }

@@ -133,6 +133,26 @@ class ScreensTest {
         shot("person_gone") { PersonScreen(api, 1, {}, {}) }
     }
 
+    @Test fun closeBy() {
+        fun near(strength: Float?, trend: Trend = Trend.STEADY, light: LightState? = null) =
+            FakeRoam.hikers().apply { closeBy.value = CloseBy(FakeRoam.WREN, true, strength, trend, light) }
+        both("find_warmer") { PersonScreen(near(0.6f, Trend.WARMER), FakeRoam.WREN, {}, {}) }
+        shot("find_listening", ThemeChoice.DARK) { PersonScreen(near(null), FakeRoam.WREN, {}, {}) }
+        shot("find_asked", ThemeChoice.DARK) { PersonScreen(near(0.4f, light = LightState.ASKED), FakeRoam.WREN, {}, {}) }
+        shot("find_lit", ThemeChoice.DARK) { PersonScreen(near(0.7f, light = LightState.LIT), FakeRoam.WREN, {}, {}) }
+        shot("find_no_answer", ThemeChoice.DARK) { PersonScreen(near(0.4f, light = LightState.NO_ANSWER), FakeRoam.WREN, {}, {}) }
+        shot("find_small_font20", small = true, font = 2f) { PersonScreen(near(0.6f, Trend.COLDER), FakeRoam.WREN, {}, {}) }
+    }
+
+    @Test fun lightUp() {
+        fun asked(accepted: Boolean) = FakeRoam.hikers().apply { lightRequest.value = LightRequest(FakeRoam.ANA, "Ana Whitfield", 1, System.currentTimeMillis(), accepted) }
+        app("light_request", asked(false))
+        app("light_request_small_font20", asked(false), small = true, font = 2f)
+        app("light_on", asked(true), ThemeChoice.DARK)
+        app("light_on_red_theme", asked(true), ThemeChoice.RED)
+        app("light_on_small_font20", asked(true), small = true, font = 2f)
+    }
+
     @Test fun messages() {
         val api = FakeRoam.hikers()
         both("messages") { MessagesScreen(api, store(), {}) }

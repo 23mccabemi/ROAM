@@ -80,6 +80,8 @@ import com.michael.roam.ui.screens.GroupScreen
 import com.michael.roam.ui.screens.GroupStep
 import com.michael.roam.ui.screens.HomeScreen
 import com.michael.roam.ui.screens.IncomingSosScreen
+import com.michael.roam.ui.screens.LightRequestScreen
+import com.michael.roam.ui.screens.LitScreen
 import com.michael.roam.ui.screens.MarkScreen
 import com.michael.roam.ui.screens.MessagesScreen
 import com.michael.roam.ui.screens.MySosScreen
@@ -113,9 +115,11 @@ fun RoamRoot(api: RoamApi, slots: Slots, link: String?, onLinkHandled: () -> Uni
     val settings by api.settings.collectAsStateWithLifecycle()
     val red = settings.theme == ThemeChoice.RED
     val dark = isDark(settings.theme)
+    // A red filter would hide the color they were told to look for.
+    val lit = api.lightRequest.collectAsStateWithLifecycle().value?.accepted == true
     RoamTheme(settings.theme) {
         CompositionLocalProvider(LocalNow provides tickingNow(), LocalRedNight provides red) {
-            Surface(Modifier.fillMaxSize().nightRed(red), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize().nightRed(red && !lit), color = MaterialTheme.colorScheme.background) {
                 App(api, slots, dark, link, onLinkHandled, onDarkBars)
             }
         }
@@ -148,6 +152,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     val setup = me.name.isBlank() || crew == null || radioStep
     val route = stack.top?.route
     val incoming = crewSos.unanswered()
+    val light = api.lightRequest.collectAsStateWithLifecycle().value?.takeIf { incoming == null && !setup }
 
     val say: (String) -> Unit = { text ->
         scope.launch {
@@ -201,7 +206,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
     // During my own SOS the battery matters more than a lit screen, so it's only kept on at the start.
     val sos = mySos
     val view = LocalView.current
-    val lit = incoming != null || (sos != null && route == Route.MySos && sos.seenBy.isEmpty() && now - sos.startedMs < KEEP_LIT_MS)
+    val lit = incoming != null || light != null || route is Route.Person || (sos != null && route == Route.MySos && sos.seenBy.isEmpty() && now - sos.startedMs < KEEP_LIT_MS)
     DisposableEffect(view, lit) {
         view.keepScreenOn = lit
         onDispose { view.keepScreenOn = false }
@@ -215,10 +220,10 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
         }
     }
     val redTop = banners.isNotEmpty() || incoming != null
-    LaunchedEffect(dark, redTop, incoming != null) { onDarkBars(dark || redTop, dark || incoming != null) }
+    LaunchedEffect(dark, redTop, incoming != null, light != null) { onDarkBars(dark || redTop || light != null, dark || incoming != null || light != null) }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().then(if (incoming != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Column(Modifier.fillMaxSize().then(if (incoming != null || light != null) Modifier.clearAndSetSemantics {} else Modifier)) {
             if (banners.isNotEmpty()) Column(Modifier.background(LocalRoamColors.current.sos).statusBarsPadding()) {
                 banners.forEach { (text, to) -> SosBanner(text) { stack.open(to) } }
             }
@@ -258,7 +263,7 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
                         ) { entry ->
                             if (entry == null) Box(Modifier.fillMaxSize())
                             else states.SaveableStateProvider(entry.key) {
-                                Screen(entry.route, api, slots, store, hold, open, back = stack::back, visible = entry == stack.top && incoming == null, showOnMap = showOnMap, sendSos = sendSos)
+                                Screen(entry.route, api, slots, store, hold, open, back = stack::back, visible = entry == stack.top && incoming == null && light == null, showOnMap = showOnMap, sendSos = sendSos)
                             }
                         }
                     }
@@ -266,6 +271,11 @@ private fun App(api: RoamApi, slots: Slots, dark: Boolean, link: String?, onLink
             }
         }
         HoldOverlay(hold, route != Route.SosSend)
+        if (light != null) {
+            BackHandler { }
+            if (light.accepted) LitScreen(light.name, me.name, me.color) { api.answerLight(false) }
+            else LightRequestScreen(light, me.color) { api.answerLight(it) }
+        }
         if (incoming != null) {
             BackHandler { }
             IncomingSosScreen(

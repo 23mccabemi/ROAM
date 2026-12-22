@@ -88,6 +88,11 @@ val MemberPalette: List<Color> = listOf(
     Color(0xFFE0631B), Color(0xFF5B5BD6), Color(0xFFA0694A), Color(0xFF64748B),
 )
 
+/** For telling someone what to look for. Same order as the palette. */
+private val ColorWords = listOf("purple", "blue", "teal", "orange", "red", "pink", "light blue", "green", "orange", "indigo", "brown", "gray")
+
+fun colorWord(index: Int): String = ColorWords[Math.floorMod(index, ColorWords.size)]
+
 fun memberColor(index: Int): Color = MemberPalette[Math.floorMod(index, MemberPalette.size)]
 
 /** The phone's own font, so ROAM looks at home next to everything else on it. */

@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, native-rebuild]
+    branches: [main, native-rebuild, close-find]
     paths-ignore: ["**.md", "LICENSE"]
   workflow_dispatch:
 

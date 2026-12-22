@@ -153,7 +153,7 @@ private fun readLongs(o: JSONObject?): Map<Long, Long> {
 
 internal fun json(s: Saved) = obj(
     "name" to s.name, "color" to s.color, "status" to s.status, "sharing" to s.sharing,
-    "settings" to s.settings.let { obj("pace" to it.pace.name, "theme" to it.theme.name, "map" to it.baseMap.name, "units" to it.units.name, "autoUpdate" to it.autoUpdate) },
+    "settings" to s.settings.let { obj("pace" to it.pace.name, "theme" to it.theme.name, "map" to it.baseMap.name, "units" to it.units.name, "autoUpdate" to it.autoUpdate, "loudLight" to it.loudLight) },
     "userId" to s.userId, "node" to s.node, "radio" to s.radioAddress, "radioWanted" to s.radioWanted,
     "crew" to s.crew?.let { obj("name" to it.name, "key" to it.sealedKey, "channel" to it.channelName, "lora" to it.lora?.let(::json), "mine" to it.mine, "link" to it.sealedLink) },
     "backups" to JSONObject().apply {
@@ -190,7 +190,7 @@ internal fun readSaved(o: JSONObject): Saved {
         name = o.optString("name"), color = o.optInt("color"), status = o.optString("status"), sharing = o.optBoolean("sharing", true),
         settings = Settings(
             settings.enum("pace", defaults.pace), settings.enum("theme", defaults.theme), settings.enum("map", defaults.baseMap),
-            settings.enum("units", defaults.units), settings.optBoolean("autoUpdate", defaults.autoUpdate),
+            settings.enum("units", defaults.units), settings.optBoolean("autoUpdate", defaults.autoUpdate), settings.optBoolean("loudLight", defaults.loudLight),
         ),
         userId = o.optLong("userId"), node = o.optLong("node"), radioAddress = o.textOrNull("radio"), radioWanted = o.optBoolean("radioWanted"),
         crew = o.optJSONObject("crew")?.let {

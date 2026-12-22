@@ -9,7 +9,7 @@ Android app (Kotlin, Compose) for groups off-grid, over Meshtastic LoRa radios. 
 - The repo is public. Never commit keys. Signing uses the `ROAM_SIGNING_KEY` secret. Never change the signing key or the application id: phones would refuse the update.
 
 ## Rules that must hold
-1. The radio's battery comes first. Don't send anything over the air without a reason, and never on a timer except the location keepalive and an active SOS.
+1. The radio's battery comes first. Don't send anything over the air without a reason, and never on a timer except the location keepalive an active SOS, and an open Find screen close to the person.
 2. Sharing off means no position leaves the phone, apart from the user's own SOS.
 3. The interface never claims more than the radio proved.
 4. SOS works without GPS, without a connected radio (it waits, loudly) and through restarts.

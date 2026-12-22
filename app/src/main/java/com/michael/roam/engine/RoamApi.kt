@@ -19,6 +19,10 @@ interface RoamApi {
     val mySos: StateFlow<MySos?>
     val crewSos: StateFlow<List<CrewSos>>
     val request: StateFlow<LocationRequest?>
+    /** The person being sought with [seek]. */
+    val closeBy: StateFlow<CloseBy?>
+    /** Someone wants this phone to light up. */
+    val lightRequest: StateFlow<LightRequest?>
     /** Radios seen by the current scan. Empty when not scanning. */
     val found: StateFlow<List<FoundRadio>>
     /** A search for radios is running. */
@@ -74,6 +78,14 @@ interface RoamApi {
     // People and places
     fun askLocation(node: NodeNum)
     fun askEveryone()
+    /** Find is open for this person. Null when it closes. */
+    fun seek(node: NodeNum?)
+    /** Asks them to hold up their phone while it blinks. Rings loudly there. */
+    fun askLight(node: NodeNum)
+    /** Found them, or no longer needed. */
+    fun stopLight()
+    /** Answers [lightRequest]. No also ends a light that's on. */
+    fun answerLight(yes: Boolean)
     fun mergeMembers(old: NodeNum, new: NodeNum)
     fun dismissSamePerson()
     fun removeMember(node: NodeNum)

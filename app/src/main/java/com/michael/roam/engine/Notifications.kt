@@ -34,6 +34,9 @@ class Notifications(private val context: Context) : Alerts {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val alarm = Alarm(context)
+    /** A ringtone and quick pulses, so nobody mistakes it for an SOS. It still plays as an alarm: a silenced phone in a pocket has to be noticed. */
+    private val ringer = Alarm(context, longArrayOf(0, 250, 120, 250, 120, 250, 120, 250, 600), listOf(RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_NOTIFICATION))
+    private var sosSounding = false
     private var sosShown = emptySet<NodeNum>()
 
     init {
@@ -50,6 +53,12 @@ class Notifications(private val context: Context) : Alerts {
                     enableVibration(false)
                     // Only has an effect when the user allows ROAM to override Do Not Disturb.
                     setBypassDnd(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+                channel(LIGHT, "Light up requests", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Someone close by is trying to find you"
+                    setSound(null, sosSound)
+                    enableVibration(false)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
                 channel(MY_SOS, "Your own SOS", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) },
@@ -149,12 +158,38 @@ class Notifications(private val context: Context) : Alerts {
             if (!s.iAmComing) b.addAction(0, "I'm on my way", sosAction(RoamService.COMING, s.node))
             show("sos:${s.node}", b.build())
         }
-        main.post { this.alarm.sound(alarm) }
+        main.post {
+            sosSounding = alarm
+            if (alarm) ringer.sound(false)
+            this.alarm.sound(alarm)
+        }
     }
 
     private fun sosAction(action: String, node: NodeNum) = PendingIntent.getService(
         context, node.toInt(), service(action).putExtra(RoamService.NODE, node), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+    override fun light(request: LightRequest?, ring: Boolean) {
+        main.post { ringer.sound(ring && !sosSounding) }
+        if (request == null) return manager.cancel("light", ID)
+        val target = open(context, "light")
+        val no = PendingIntent.getService(context, 0, service(RoamService.NOT_NOW), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val b = base(LIGHT, "light")
+            .setContentTitle("${request.name} is looking for you")
+            .setContentText("Light up your phone and hold it high")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true).setAutoCancel(false)
+            .setOnlyAlertOnce(!ring)
+            .setWhen(request.startedMs).setShowWhen(true)
+            .setDeleteIntent(no)
+            .addAction(0, "Light up", open(context, "lightYes"))
+            .addAction(0, "Not now", no)
+        // Opens over the lock screen, so there's nothing to unlock.
+        if (ring) b.setFullScreenIntent(target, true)
+        show("light", b.build())
+    }
 
     override fun mySosStuck(reason: String?) {
         if (reason == null) return manager.cancel("mySos", ID)
@@ -201,7 +236,7 @@ class Notifications(private val context: Context) : Alerts {
     override fun clearAll() {
         manager.activeNotifications.filter { it.tag != null && it.tag != "battery" }.forEach { manager.cancel(it.tag, it.id) }
         sosShown = emptySet()
-        main.post { alarm.sound(false) }
+        main.post { sosSounding = false; alarm.sound(false); ringer.sound(false) }
     }
 
     private fun service(action: String) = Intent(context, RoamService::class.java).setAction(action)
@@ -212,6 +247,7 @@ class Notifications(private val context: Context) : Alerts {
         const val WARNINGS = "warnings"
         const val SOS = "sos"
         const val MY_SOS = "my_sos"
+        const val LIGHT = "light"
         const val BATTERY = "battery"
         const val LINK = "link"
         const val OPEN = "open"
@@ -259,7 +295,11 @@ class Notifications(private val context: Context) : Alerts {
 }
 
 /** Sound and vibration that don't stop by themselves. Main thread only. */
-private class Alarm(private val context: Context) {
+private class Alarm(
+    private val context: Context,
+    private val pattern: LongArray = longArrayOf(0, 600, 300, 600, 300, 600, 1200),
+    private val sounds: List<Int> = listOf(RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_NOTIFICATION),
+) {
     private var player: MediaPlayer? = null
     /** For phones with no alarm, ringtone or notification sound set. */
     private var tone: ToneGenerator? = null
@@ -273,7 +313,7 @@ private class Alarm(private val context: Context) {
         if (want == on) return
         on = want
         if (want) {
-            vibrate(longArrayOf(0, 600, 300, 600, 300, 600, 1200), repeat = 0)
+            vibrate(pattern, repeat = 0)
             player = play()
             if (player == null) tone = try {
                 ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME).apply { startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK) }
@@ -297,7 +337,7 @@ private class Alarm(private val context: Context) {
     private fun vibrate(pattern: LongArray, repeat: Int) { vibrator?.vibrate(VibrationEffect.createWaveform(pattern, repeat), usage) }
 
     private fun play(): MediaPlayer? {
-        for (type in listOf(RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_NOTIFICATION)) {
+        for (type in sounds) {
             val sound = RingtoneManager.getDefaultUri(type) ?: continue
             val p = MediaPlayer()
             try {

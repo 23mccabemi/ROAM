@@ -29,6 +29,8 @@ class FakeRoam(
     override val mySos = MutableStateFlow<MySos?>(null)
     override val crewSos = MutableStateFlow<List<CrewSos>>(emptyList())
     override val request = MutableStateFlow<LocationRequest?>(null)
+    override val closeBy = MutableStateFlow<CloseBy?>(null)
+    override val lightRequest = MutableStateFlow<LightRequest?>(null)
     override val found = MutableStateFlow<List<FoundRadio>>(emptyList())
     override val scanning = MutableStateFlow(false)
     override val samePerson = MutableStateFlow<Pair<Member, Member>?>(null)
@@ -66,6 +68,10 @@ class FakeRoam(
     override fun markRead(thread: ThreadId) { calls += "markRead $thread" }
     override fun setMuted(thread: ThreadId, muted: Boolean) { calls += "setMuted $thread $muted" }
     override fun askLocation(node: NodeNum) { calls += "askLocation $node" }
+    override fun seek(node: NodeNum?) { calls += "seek $node" }
+    override fun askLight(node: NodeNum) { calls += "askLight $node" }
+    override fun stopLight() { calls += "stopLight" }
+    override fun answerLight(yes: Boolean) { calls += "answerLight $yes"; lightRequest.value = if (yes) lightRequest.value?.copy(accepted = true) else null }
     override fun askEveryone() { calls += "askEveryone" }
     override fun mergeMembers(old: NodeNum, new: NodeNum) { calls += "merge $old $new" }
     override fun dismissSamePerson() { samePerson.value = null }

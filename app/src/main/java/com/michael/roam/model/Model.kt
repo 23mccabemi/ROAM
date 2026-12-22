@@ -147,6 +147,8 @@ data class Settings(
     val baseMap: BaseMap = BaseMap.STREETS,
     val units: Units = Units.FEET_MILES,
     val autoUpdate: Boolean = true,
+    /** Ring out loud when someone asks this phone to light up. */
+    val loudLight: Boolean = true,
 )
 
 /** My own SOS. */
@@ -178,3 +180,22 @@ data class CrewSos(
 
 /** A round of "where is everyone?". */
 data class LocationRequest(val startedMs: Long, val asked: Int, val answered: Set<NodeNum>)
+
+enum class Trend { WARMER, COLDER, STEADY }
+
+/** How asking someone to light up their phone is going. */
+enum class LightState { ASKED, LIT, DECLINED, NO_ANSWER, /** Their radio didn't confirm it. */ UNREACHED }
+
+/** The last stretch of finding [node]. */
+data class CloseBy(
+    val node: NodeNum,
+    /** Close enough, as far as GPS knows, that this phone listens for theirs. */
+    val listening: Boolean = false,
+    /** Their phone's signal, 0 to 1. Not a distance. Null while it isn't heard. */
+    val strength: Float? = null,
+    val trend: Trend = Trend.STEADY,
+    val light: LightState? = null,
+)
+
+/** Someone who is looking for me wants my phone to light up. Once [accepted], it does. */
+data class LightRequest(val node: NodeNum, val name: String, val color: Int, val startedMs: Long, val accepted: Boolean = false)

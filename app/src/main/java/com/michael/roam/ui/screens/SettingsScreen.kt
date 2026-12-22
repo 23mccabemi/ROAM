@@ -70,6 +70,7 @@ fun SettingsScreen(api: RoamApi, slots: Slots, open: (Route) -> Unit) {
         }
         CardGroup("Location") {
             SwitchLine("Share my location", if (me.sharing) "Your group can see you" else "Only an SOS sends where you are", me.sharing) { api.setSharing(it) }
+            SwitchLine("Loud find requests", "Rings when someone nearby is looking for you", s.loudLight) { on -> api.changeSettings { it.copy(loudLight = on) } }
             Line("How often", value = paceName(s.pace), onClick = { pick = Pick.PACE })
         }
         CardGroup("App") {

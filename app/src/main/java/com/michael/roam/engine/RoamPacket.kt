@@ -13,6 +13,18 @@ sealed interface RoamPacket {
     data object AskLocation : RoamPacket
     data class SosSeen(val sosNode: NodeNum, val coming: Boolean) : RoamPacket
 
+    /** Asking a phone to light up, and the answers. [session] ties them together. */
+    data class Light(val session: Int, val what: Int) : RoamPacket {
+        companion object {
+            const val ASK = 1
+            const val YES = 2
+            const val NO = 3
+            const val END = 4
+        }
+    }
+    /** Broadcast over Bluetooth so I can find you up close, or stop. */
+    data class Beacon(val on: Boolean) : RoamPacket
+
     fun encode(): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(byteArrayOf('R'.code.toByte(), 'M'.code.toByte(), VERSION))
@@ -32,6 +44,15 @@ sealed interface RoamPacket {
                 out.write(3)
                 out.write(little(4).putInt(sosNode.toInt()).array())
                 out.write(if (coming) 1 else 0)
+            }
+            is Light -> {
+                out.write(10)
+                out.write(little(4).putInt(session).array())
+                out.write(what)
+            }
+            is Beacon -> {
+                out.write(11)
+                out.write(if (on) 1 else 0)
             }
         }
         return out.toByteArray()
@@ -61,6 +82,8 @@ sealed interface RoamPacket {
                 }
                 2 -> AskLocation
                 3 -> if (body.remaining() < 5) null else SosSeen(body.int.toLong() and 0xFFFFFFFFL, body.get().toInt() and 1 == 1)
+                10 -> if (body.remaining() < 5) null else Light(body.int, body.get().toInt())
+                11 -> if (body.remaining() < 1) null else Beacon(body.get().toInt() and 1 == 1)
                 else -> null
             }
         }

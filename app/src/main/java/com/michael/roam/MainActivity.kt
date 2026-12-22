@@ -19,7 +19,7 @@ import com.michael.roam.ui.RealSlots
 import com.michael.roam.ui.RoamRoot
 import com.michael.roam.ui.unanswered
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -29,9 +29,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val engine: RoamApi = (application as RoamApp).engine
         // Before the first frame, or the lock screen would cover an incoming SOS.
-        overLockScreen(engine.crewSos.value.unanswered() != null)
+        overLockScreen(engine.crewSos.value.unanswered() != null || engine.lightRequest.value != null)
         lifecycleScope.launch {
-            engine.crewSos.map { it.unanswered() != null }.distinctUntilChanged().collect { overLockScreen(it) }
+            combine(engine.crewSos, engine.lightRequest) { sos, light -> sos.unanswered() != null || light != null }.distinctUntilChanged().collect { overLockScreen(it) }
         }
         enableEdgeToEdge()
         // Restored state already includes what the intent opened the first time.
@@ -50,7 +50,12 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent?) {
         // Coming back from the recent apps list repeats the old intent.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        intent.getStringExtra("open")?.let { link = it }
+        // Both light up targets only show what the engine already knows, so there's no screen to open.
+        when (val open = intent.getStringExtra("open")) {
+            null, "light" -> Unit
+            "lightYes" -> (application as RoamApp).engine.answerLight(true)
+            else -> link = open
+        }
     }
 
     private fun bars(status: Boolean, navigation: Boolean) {
@@ -58,7 +63,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(style(status), style(navigation))
     }
 
-    /** Only while an SOS is unanswered: the rest of the app stays behind the phone's lock. */
+    /** Only while an SOS is unanswered or someone asks this phone to light up: the rest of the app stays behind the phone's lock. */
     @Suppress("DEPRECATION")
     private fun overLockScreen(on: Boolean) {
         if (Build.VERSION.SDK_INT >= 27) {

@@ -31,6 +31,7 @@ class RoamEngine(
     private val scope: CoroutineScope,
     private val random: Random = Random.Default,
     private val onError: (Throwable) -> Unit = {},
+    nearby: Nearby = NoNearby,
 ) : RoamApi {
 
     private class CrewKey(val key: ByteArray, val link: String?)
@@ -87,6 +88,12 @@ class RoamEngine(
     private var precisionRetryAt = 0L
     private var precisionFailures = 0
 
+    private val closeFind = CloseFind(
+        ::now, nearby, alerts, ::tellOne, { crewKey?.key }, { saved.node }, { saved.sharing }, { saved.settings.loudLight }, { people[it] },
+        gap = { node -> location.fix.value?.let { me -> people[node]?.fix?.let { metersBetween(me.point, it.point) } } },
+        post = { block -> post { block() } }, random,
+    )
+
     // ---- What the screens see
 
     private val meFlow = MutableStateFlow(Me())
@@ -114,6 +121,8 @@ class RoamEngine(
     override val mySos: StateFlow<MySos?> = mySosFlow
     override val crewSos: StateFlow<List<CrewSos>> = crewSosFlow
     override val request: StateFlow<LocationRequest?> = requestFlow
+    override val closeBy: StateFlow<CloseBy?> = closeFind.closeBy
+    override val lightRequest: StateFlow<LightRequest?> = closeFind.request
     override val found: StateFlow<List<FoundRadio>> = link.found
     override val scanning: StateFlow<Boolean> = link.scanning
     override val samePerson: StateFlow<Pair<Member, Member>?> = samePersonFlow
@@ -388,6 +397,7 @@ class RoamEngine(
     /** The radio's old channel stays in [Saved.backups] until it's back on the radio. */
     private fun forgetCrew() {
         // Before any other channel is written: what was meant for this crew mustn't reach another.
+        closeFind.reset()
         link.clearQueue()
         safeAttempt = null
         crewKey = null
@@ -632,6 +642,7 @@ class RoamEngine(
                 save(m.copy(packetId = 0))
             } else report(flight.message, DeliveryRules.onFailed(flight.group, e.heardNoRelay), e.reason)
         }
+        if (closeFind.owns(e.id)) closeFind.failed(e.id)
         if (e.heardNoRelay && e.id !in askPackets) return
         val now = now()
         when (e.id) {
@@ -697,6 +708,9 @@ class RoamEngine(
                 is RoamPacket.Profile -> profile(p.from, r)
                 RoamPacket.AskLocation -> if (now() - at < 2 * MINUTE) answer()
                 is RoamPacket.SosSeen -> sosSeen(p.from, r)
+                // Only for me: a whole group can't be made to ring at once.
+                is RoamPacket.Light -> if (toMe) closeFind.light(p.from, r, fresh = now() - at < 2 * MINUTE)
+                is RoamPacket.Beacon -> if (toMe) closeFind.beacon(p.from, r.on, fresh = now() - at < 2 * MINUTE)
                 null -> Unit
             }
         }
@@ -931,6 +945,7 @@ class RoamEngine(
     private fun tick() {
         val now = now()
         pump()
+        closeFind.tick()
         requestFlow.value?.let { if (now - it.startedMs > 2 * MINUTE) requestFlow.value = null }
         placeMap.values.filter { p -> p.expiresMs?.let { it <= now } == true }.forEach { removeLocalPlace(it.id) }
         // The radio went quiet on these: no result will come.
@@ -1030,6 +1045,21 @@ class RoamEngine(
         val id = air(OutPacket(Port.PRIVATE, RoamPacket.AskLocation.encode(), to = node ?: BROADCAST, wantAck = node != null))
         if (node != null) askPackets[id] = nameOf(node)
         requestFlow.value = LocationRequest(now, if (node == null) people.size else 1, emptySet())
+    }
+
+    // ---- The last stretch
+
+    private fun tellOne(node: NodeNum, packet: RoamPacket): Long? {
+        if (!onAir() || people[node]?.canMessagePrivately != true) return null
+        return air(OutPacket(Port.PRIVATE, packet.encode(), to = node, wantAck = true))
+    }
+
+    override fun seek(node: NodeNum?) = post { closeFind.seek(node) }
+    override fun stopLight() = post { closeFind.stop() }
+    override fun answerLight(yes: Boolean) = post { closeFind.answer(yes) }
+    override fun askLight(node: NodeNum) = post {
+        if (!onAir()) return@post say("Can't ask right now. ${whyNotOnAir()}")
+        if (!closeFind.ask(node)) say("Your radio doesn't have ${nameOf(node)}'s key yet. Try again once you've heard from them.")
     }
 
     override fun mergeMembers(old: NodeNum, new: NodeNum) = post {
