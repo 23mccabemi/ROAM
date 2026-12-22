@@ -1,0 +1,123 @@
+name: Build
+
+on:
+  push:
+    branches: [main, native-rebuild, close-find]
+    paths-ignore: ["**.md", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1-34
+
+      # Tests gate the release: a build that fails them never reaches a phone.
+      - name: Compile, test and draw every screen
+        id: test
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+
+      - name: Unpack signing key
+        id: key
+        env:
+          KEY: ${{ secrets.ROAM_SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "ROAM_SIGNING_KEY isn't set, so no installable release can be made." | tee -a build.log
+            exit 0
+          fi
+          printf 'password=%s\n' "${KEY%%:*}" > app/signing.properties
+          printf '%s' "${KEY#*:}" | base64 -d > app/release.p12
+          echo "present=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        id: apk
+        if: steps.key.outputs.present == 'true'
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee -a build.log
+          cp app/build/outputs/apk/release/app-release.apk roam.apk
+          rm -f app/signing.properties app/release.p12
+          # A release signed with any other key would be refused by every phone that has ROAM.
+          want=04bab7ad05334cf813a6be7c15a87eb84a09336766918faacb0e98fc73b9a06c
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs roam.apk | tee cert.txt
+          grep -qi "SHA-256 digest: ${want}" cert.txt
+          sha256sum roam.apk | cut -d' ' -f1 > roam.apk.sha256
+
+      # Opens the app on an emulated phone and walks through it. A crash here stops the release.
+      - name: Allow hardware emulation
+        if: steps.test.outcome == 'success'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on an emulator
+        id: smoke
+        timeout-minutes: 12
+        if: steps.test.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: bash .github/scripts/smoke.sh
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && steps.apk.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v2.0.${GITHUB_RUN_NUMBER}" roam.apk roam.apk.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "ROAM 2.0.${GITHUB_RUN_NUMBER}" \
+            --notes "$(git log -1 --format=%B)" \
+            --latest
+
+      # Log and screenshots go to their own branch so they can be read without signing in to Actions.
+      - name: Record results
+        if: always()
+        run: |
+          rm -f app/signing.properties app/release.p12
+          out=$(mktemp -d)
+          tail -c 200000 build.log > "$out/build.log" 2>/dev/null || true
+          mkdir -p "$out/screens" "$out/tests"
+          cp app/build/outputs/roborazzi/*.png "$out/screens/" 2>/dev/null || true
+          cp app/build/test-results/testDebugUnitTest/*.xml "$out/tests/" 2>/dev/null || true
+          mkdir -p "$out/smoke"; cp smoke/*.png smoke/*.txt "$out/smoke/" 2>/dev/null || true
+          printf 'run=%s\nsha=%s\ntests=%s\nkey=%s\napk=%s\nsmoke=%s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" \
+            "${{ steps.test.outcome }}" "${{ steps.key.outputs.present }}" "${{ steps.apk.outcome }}" "${{ steps.smoke.outcome }}" > "$out/status.txt"
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q --orphan ci-logs-new
+          git rm -rfq --cached .
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$out"/. .
+          git add -A
+          git commit -qm "Build ${GITHUB_RUN_NUMBER}: ${{ steps.test.outcome }}"
+          # A side branch keeps its results apart, so it can't replace those of another build.
+          git push -qf origin "HEAD:${{ (github.ref_name == 'main' || github.ref_name == 'native-rebuild') && 'ci-logs' || format('ci-logs-{0}', github.ref_name) }}"

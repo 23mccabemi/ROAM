@@ -1,0 +1,6 @@
+{"version":8,"name":"ROAM topographic",
+"sources":{"base":{"type":"raster","tiles":["https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}"],"tileSize":256,"minzoom":0,"maxzoom":16,"attribution":"USGS The National Map"}},
+"layers":[
+{"id":"ground","type":"background","paint":{"background-color":"#f4f3ee"}},
+{"id":"base","type":"raster","source":"base","paint":{"raster-fade-duration":150}}
+]}
